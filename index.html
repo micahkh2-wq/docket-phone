@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f3f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1d26" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Docket">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://rustljezlakdklfwevca.supabase.co; manifest-src 'self'; worker-src 'self'">
+<title>Docket</title>
+<link rel="stylesheet" href="vendor/katex.min.css">
+<link rel="stylesheet" href="styles.css?v=mx961hdt">
+<link rel="stylesheet" href="phone.css?v=mx961hdt">
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--accent)"/><path d="M9 7.5h6.5a5.5 5.5 0 0 1 0 11H9z" fill="none" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linejoin="round"/><path d="M12.5 21.5h7" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <b>Docket</b>
+    </div>
+    <nav id="nav">
+      <a href="#agenda" data-v="agenda">Agenda <span class="count" id="todayCount" hidden></span></a>
+      <div class="navlabel">Brain Tutor</div>
+      <a href="#chat" data-v="chat">Tutor</a>
+      <a href="#quiz" data-v="quiz">Quiz</a>
+      <a href="#cards" data-v="cards">Flashcards <span class="count" id="dueCount" hidden></span></a>
+      <a href="#plan" data-v="plan">Study plan</a>
+      <a href="#notes" data-v="notes">Notes</a>
+      <a href="#profile" data-v="profile">How I learn</a>
+      <a href="#" id="openCortex" class="settings-link pc-only" title="Open your vault in Cortex">Open Cortex <span aria-hidden="true">↗</span></a>
+      <a href="#settings" data-v="settings">Settings</a>
+    </nav>
+    <div class="foot" id="foot">Loading your vault…</div>
+  </aside>
+  <main id="main">
+    <div id="banners" class="view" style="padding-block:12px 0;gap:8px" hidden></div>
+
+    <!-- AGENDA -->
+    <section class="view wide" data-v="agenda">
+      <div class="head">
+        <div><div class="eyebrow">Every class, one agenda</div><h2 id="calTitle">Agenda</h2></div>
+        <div class="row">
+          <button class="btn sm" id="calPrev" aria-label="Previous month">‹</button>
+          <button class="btn sm" id="calToday">Today</button>
+          <button class="btn sm" id="calNext" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div class="row" id="courseChips"></div>
+      <div class="agenda">
+        <div class="calcol">
+          <div class="cal" id="cal"></div>
+          <div class="panel"><h3>Coming up</h3><p class="muted small" style="margin:4px 0 10px">Tests and due dates in the next two weeks.</p><div id="upcoming"></div></div>
+        </div>
+        <div class="daycol panel" id="day"></div>
+      </div>
+    </section>
+
+    <!-- TUTOR CHAT -->
+    <section class="view" data-v="chat" hidden>
+      <div class="chatwrap">
+        <div class="chatlist">
+          <button class="btn primary" id="newChat" style="margin-bottom:10px">New chat</button>
+          <div id="chatList"></div>
+        </div>
+        <div class="chatmain">
+          <div class="msgs" id="msgs"><div class="inner" id="msgInner"></div></div>
+          <form class="composer" id="composer">
+            <div class="inner">
+              <textarea id="box" rows="1" placeholder="Ask about your classes, or say “quiz me on …”"></textarea>
+              <button class="btn primary" id="send" type="submit">Send</button>
+              <button class="btn" id="stop" type="button" hidden>Stop</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-v="quiz" hidden>
+      <div class="head"><div><div class="eyebrow">Practice</div><h2>Quiz</h2><p class="muted">Questions written from your notes. Results feed your learner profile.</p></div></div>
+      <div id="quizArea"></div>
+    </section>
+
+    <section class="view" data-v="cards" hidden>
+      <div class="head"><div><div class="eyebrow">Spaced repetition</div><h2>Flashcards</h2><p class="muted">Cards come back right before you would forget them (SM-2 scheduling).</p></div></div>
+      <div id="cardArea"></div>
+    </section>
+
+    <section class="view" data-v="plan" hidden>
+      <div class="head"><div><div class="eyebrow">Backward planning</div><h2>Study plan</h2><p class="muted">A day-by-day plan built from your agenda and course notes, in 25-minute blocks.</p></div></div>
+      <form class="panel" id="planForm" style="display:flex;flex-direction:column;gap:12px">
+        <div class="grid2">
+          <label class="f">What are you preparing for?<input type="text" id="pGoal" placeholder="AP Physics 1 Unit 3 test"></label>
+          <label class="f">By when<input type="date" id="pDate"></label>
+          <label class="f">Blocks per day<select id="pBlocks"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        </div>
+        <label class="f">Anything else (optional)<input type="text" id="pExtra" placeholder="Lacrosse practice Tue/Thu, weak on rotational motion"></label>
+        <div class="row"><button class="btn primary" type="submit" id="pGo" data-ai>Make my plan</button><button class="btn" type="button" id="pDue" data-ai>What's due this week?</button></div>
+      </form>
+      <div id="planOut"></div>
+    </section>
+
+    <section class="view" data-v="notes" hidden>
+      <div class="head"><div><div class="eyebrow">Second brain</div><h2>Notes</h2><p class="muted" id="notesMeta"></p></div></div>
+      <input type="text" id="noteSearch" placeholder="Search your notes">
+      <div class="folders" id="folders"></div>
+      <div class="notelist" id="noteList"></div>
+    </section>
+
+    <section class="view" data-v="profile" hidden>
+      <div class="head">
+        <div><div class="eyebrow">Learner profile</div><h2>How I learn</h2><p class="muted">The tutor reads this before every session and rewrites it from your chats, ratings, quiz and card results. It is also saved in Cortex as <a class="wl" data-note="Cortex/Brain Tutor/How Micah learns.md">Brain Tutor / How Micah learns</a>; edits you make there come back here.</p></div>
+        <div class="row"><button class="btn primary sm" id="learnNow">Update from recent studying</button><button class="btn sm" id="editProfile">Edit</button></div>
+      </div>
+      <div class="panel"><div class="md" id="profileView"></div>
+        <div id="profileEdit" hidden style="display:flex;flex-direction:column;gap:10px"><textarea id="profileText" rows="18" style="font-family:var(--mono);font-size:13px"></textarea>
+        <div class="row"><button class="btn primary sm" id="saveProfile">Save</button><button class="btn sm" id="cancelProfile">Cancel</button></div></div>
+      </div>
+      <div class="panel"><h3>Accuracy by note</h3><p class="muted small" style="margin:4px 0 12px">Last 10 answers on each note. Below 80% counts as a weak spot.</p><div class="bars" id="bars"></div></div>
+      <div class="panel"><h3>What changed</h3><div class="log" id="changes" style="margin-top:10px"></div></div>
+      <div class="panel"><h3>Earlier versions</h3><div id="history" style="margin-top:10px"></div></div>
+    </section>
+
+    <section class="view" data-v="settings" hidden>
+      <div class="head"><div><div class="eyebrow">Docket</div><h2>Settings</h2></div></div>
+      <div class="panel phone-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>This phone</h3>
+        <p class="muted small" style="margin:0">This is Docket's phone app. It shows the same agenda, checkmarks, to-dos, chats and flashcards as Docket on your PC, through Docket's cloud copy, so it works when the PC is off. Your notes and file copies here are as of the last time Docket ran on the PC; Canvas is rechecked from here.</p>
+        <div class="row"><span id="phStatus" style="flex:1">…</span><button class="btn sm" id="phSync">Sync now</button></div>
+        <div class="row"><button class="btn sm" id="phUnpair">Unpair this phone</button></div>
+      </div>
+      <div class="panel phone-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Brain Tutor on your phone</h3>
+        <p class="muted small" style="margin:0">On the phone the tutor runs through the Anthropic API with your own API key, which is billed by Anthropic separately from your Claude plan (pay as you go). Make a key at console.anthropic.com (API keys), paste it here and save. It's checked with Anthropic, then kept encrypted in Docket's cloud copy, not on this phone.</p>
+        <label class="f">Anthropic API key<input type="password" id="phKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+        <div class="row"><span id="phKeyState" class="small" style="flex:1"></span><button class="btn sm" id="phKeyDel" hidden>Remove key</button><button class="btn sm primary" id="phKeySave">Save key</button></div>
+        <label class="f">Model for tutoring
+          <select id="phModel">
+            <option value="claude-opus-5-5">Claude Opus 5.5: best teaching ($4 in / $20 out per million tokens)</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5: about half the cost ($2 / $10)</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5: cheapest, weaker ($0.10 / $0.50)</option>
+          </select></label>
+        <p class="muted small" style="margin:0">Grading quiz answers always uses Haiku. Textbook and slide page pictures aren't on the phone; the tutor works from their text.</p>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Vault</h3>
+        <p class="muted small" style="margin:0">Docket reads the agenda from each class's week notes (<code>02 Areas/School/&lt;class&gt;/Weeks</code>) and <code>What's Due.md</code>. The only thing it writes to your vault is your learner profile (<code>Cortex/Brain Tutor/</code>).</p>
+        <div class="row"><code id="setVault" class="pathbox"></code><button class="btn sm" id="pickVault">Change…</button></div>
+      </div>
+      <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Canvas</h3>
+        <p class="muted small" style="margin:0">Every time Docket opens or comes back to the front (at most every 10 minutes), it rechecks Canvas through your read-only Canvas connector: each class's weekly agenda pages and your assignments. When a class's Canvas page changed after its week note was written, or there's no week note yet, the agenda shows the Canvas version and marks it "From Canvas". It uses none of your Claude usage.</p>
+        <div class="row"><span id="setCanvas" style="flex:1">…</span><button class="btn sm" id="canvasNow">Check now</button></div>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Phone</h3>
+        <p class="muted small" style="margin:0">Docket has a phone app at <a href="https://micahkh2-wq.github.io/docket-phone/" target="_blank" rel="noopener">micahkh2-wq.github.io/docket-phone</a>. Open it on your phone and add it to your home screen. It works with this PC off: Docket keeps a cloud copy (in your Supabase project) of your agenda, notes, file text copies and study data, and brings back what you change on the phone. To sign the phone in, tap <b>Pair a phone</b> and type the code there.</p>
+        <div class="row"><span id="setSync" style="flex:1">…</span><button class="btn sm" id="syncNow">Sync now</button><button class="btn sm primary" id="pairPhone">Pair a phone</button></div>
+        <div id="pairBox" class="pairbox" hidden></div>
+        <div id="phoneList" class="small"></div>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Claude</h3>
+        <p class="muted small" style="margin:0">Brain Tutor runs through Claude Code on this PC, using your Claude sign-in. It can only read your vault (search and open notes); it cannot edit files or run commands. Tutoring counts toward your Claude plan's usage limits.</p>
+        <div class="row"><code id="setClaude" class="pathbox"></code></div>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Files for Brain Tutor</h3>
+        <p class="muted small" style="margin:0">Docket keeps a text copy of every PDF, slide deck and Word file in your vault (textbooks, slides, worksheets), plus page images of scans and short PDFs, so the tutor can search and read them. It updates when files change.</p>
+        <p style="margin:0" id="setFiles">…</p>
+        <div class="row"><code id="setFilesDir" class="pathbox"></code><button class="btn sm" id="reindex">Rebuild</button></div>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Your study data</h3>
+        <p class="muted small" style="margin:0">Chats, flashcards, checkmarks and your own to-dos are saved on this PC, with a copy in Docket's cloud copy for the phone app. Your learner profile is also kept in Cortex (Cortex/Brain Tutor/).</p>
+        <div class="row"><code id="setData" class="pathbox"></code></div>
+      </div>
+    </section>
+  </main>
+</div>
+<aside class="drawer" id="drawer" hidden aria-label="Note"></aside>
+<div class="toast" id="toast" hidden></div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/katex.min.js"></script>
+<script src="cloud.js?v=mx961hdt"></script>
+<script src="core.js?v=mx961hdt"></script>
+<script src="agenda.js?v=mx961hdt"></script>
+<script src="tutor.js?v=mx961hdt"></script>
+<script src="app.js?v=mx961hdt"></script>
+</body>
+</html>

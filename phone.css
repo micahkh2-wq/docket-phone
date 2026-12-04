@@ -1,0 +1,38 @@
+/* Phone app layout on top of Docket's styles.css: tabs along the bottom (thumb reach), room for the
+   notch and home bar, bigger tap targets, and the pairing screen. */
+body.phone { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+body.phone .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+body.phone main { grid-row: 1; padding-top: env(safe-area-inset-top); -webkit-overflow-scrolling: touch; }
+body.phone .rail {
+  grid-row: 2; border-right: 0; border-top: 1px solid var(--line); border-bottom: 0;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); flex-direction: row; align-items: center; gap: 4px;
+}
+body.phone .brand, body.phone .rail .navlabel, body.phone .rail .foot { display: none; }
+body.phone .rail nav { flex-direction: row; overflow-x: auto; gap: 2px; scrollbar-width: none; flex: 1; }
+body.phone .rail nav::-webkit-scrollbar { display: none; }
+body.phone .rail nav a { white-space: nowrap; padding: 10px 12px; font-size: .9rem; gap: 6px; flex: none; }
+body.phone .rail nav a.settings-link { margin-top: 0; }
+body.phone .view { padding: 16px 14px 40px; }
+body.phone .view[data-v="chat"] { padding: 0; }
+body.phone .agenda { grid-template-columns: minmax(0, 1fr); }
+body.phone .daycol { position: static; max-height: none; scroll-margin-top: 10px; }
+body.phone .chatwrap { grid-template-columns: minmax(0, 1fr); }
+body.phone .chatlist { display: none; }
+body.phone .cal .cell { min-height: 58px; }
+body.phone .cal .ev span { display: none; }
+body.phone .btn { min-height: 40px; }
+body.phone .btn.sm { min-height: 36px; }
+body.phone input, body.phone select, body.phone textarea { font-size: 16px; } /* iOS zooms into smaller inputs */
+body.phone .todo .acts { display: flex; }
+body.phone .drawer { width: 100%; max-width: none; padding-bottom: env(safe-area-inset-bottom); }
+body.phone .composer, body.phone #composer { padding-bottom: 8px; }
+
+.pair-screen { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom)); }
+.pair-screen .panel { max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.pair-screen p { margin: 0; }
+.pair-screen input { width: 100%; font: 700 1.6rem/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.pair-screen .btn { width: 100%; }
+.pair-screen #pairErr { color: var(--bad); min-height: 1.2em; }
+/* Add-a-to-do row: the text box gets its own full-width line, class picker and Add button below it. */
+body.phone .addtodo { grid-template-columns: minmax(0, 1fr) auto; }
+body.phone .addtodo #todoText { grid-column: 1 / -1; }
