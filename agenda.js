@@ -100,6 +100,7 @@ function todoRow(i) {
   if (i.kind === "off") return `<div class="todo resource"><span class="dot">–</span><div class="t"><span class="tag off">No school</span>${mdInline(i.text)}</div></div>`;
   const done = isDone(i.id);
   const acts = [];
+  if (i.kind === "test" && i.date >= todayISO() && i.date <= addDays(todayISO(), 2)) acts.push(`<button data-act="calm">Calm kit</button>`);
   if (i.kind === "test") acts.push(`<button data-act="block">Study block</button>`, `<button data-act="plan">Study plan</button>`, `<button data-act="quiz">Quiz me</button>`);
   if (i.kind !== "mine") acts.push(`<button data-act="ask">Ask tutor</button>`);
   if (i.url) acts.push(`<button data-act="open">Open in Canvas</button>`);
@@ -151,6 +152,7 @@ $("#day").addEventListener("click", e => {
   if (b.dataset.act === "del") { const st = agState(); const done = { ...st.done }; delete done[i.id]; return saveAg({ custom: st.custom.filter(c => c.id !== i.id), done }); }
   if (b.dataset.act === "ask") return askInChat(`From my ${i.course} agenda for ${when}: "${text}".${i.source ? ` (Week note: [[${i.source.replace(/\.md$/, "")}]])` : ""}\nHelp me understand what this is and how to get it done. Use my notes.`);
   if (b.dataset.act === "block") return studyBlockFor(i.course, text.slice(0, 80));
+  if (b.dataset.act === "calm") return calmKit(i);
   if (b.dataset.act === "quiz") { Quiz.topic = i.course; Quiz.data = null; location.hash = "quiz"; return; }
   if (b.dataset.act === "plan") { $("#pGoal").value = `${i.course}: ${text}`; $("#pDate").value = i.date; location.hash = "plan"; $("#pGoal").focus(); }
 });

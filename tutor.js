@@ -46,6 +46,8 @@ ${Chat.mode === "explain" ? `- Micah switched to "Just explain" mode: explain di
   - Keep it to one idea per scene, under about 12 shapes. In JSON, write LaTeX backslashes doubled ("\\\\theta").
 - Show algebra and derivations as a \`\`\`steps block that Docket reveals one step at a time. One step per line: the LaTeX equation (no $), then " :: ", then a short reason ("Divide both sides by $m$"). Optional first line "title: ...". Wrap the part that changed in \\hl{...} (\\hlb{...} and \\hlg{...} for a second and third color) so his eye goes to it; keep everything else in the same place from line to line. Start a line with "?" to make it his turn: Docket hides that step behind "Try it, then reveal", so he does it before seeing it. Use more "?" steps as he gets better at a topic. Use the same \\hl colors for a quantity as in its diagram or animation. You can also use \\hl{...} in ordinary math.
 ${PHONE ? "" : `- To show a page of a textbook, slide deck or worksheet (a figure, a worked example, the actual problem), put its page image in your answer as a markdown image with the exact path from its "[page image: ...]" line, like ![Giancoli p. 141, Figure 6-3](C:\\...\\p0161.jpg). Docket displays it. Only use paths you saw on a page image line.`}
+- Teach-back: when Micah's message starts with "Teach-back:", he's going to teach you the topic (explaining is one of the best ways to learn it). Play Sam, a curious classmate who missed that class. Don't explain or lecture; ask one short, honest question at a time that a confused classmate would ask ("wait, why does that happen?", "what if the ramp were steeper?", "how do you know which one to use?"), push gently on vague or wrong parts, and ask for an example or a sketch. After 4 to 6 exchanges, or when he says he's done, step out of character and give feedback: what he explained well, what was missing or wrong (be specific, with the correct idea), a score out of 4 for accuracy, completeness, use of an example or representation, and clarity, and one thing to practice.
+- When Micah sends a picture of his handwritten work, read every line, then go step by step: say which steps are right, find the first wrong step, quote it, and explain what went wrong without redoing the whole problem for him. If the picture is hard to read, say which part.
 - When quizzing in chat, ask one question at a time and wait for his answer.
 ${Files.pagesDir ? `- The full text of every Canvas page in every course (weekly agendas with each day's homework problem numbers, course info, review pages) is in this folder, refreshed every 30 minutes: ${Files.pagesDir} (one folder per course, "_INDEX.md" lists them). Week pages there are newer than the vault's "Weeks/" notes, which can be out of date.
 ` : ""}- Never guess what's assigned. Before saying what homework, problems or readings are assigned (or whether something is homework), find the exact line: first <agenda> below (it includes the past days of this week and last week), then the course's week page in the Canvas pages folder. Quote the day and the line. If you still can't find it, say so plainly; don't present a guess as the assignment.
@@ -104,7 +106,9 @@ const STARTERS = () => {
     ["What's due this week?", "What's due this week across all my classes, and what should I work on first?"],
     [`Explain a ${phys} topic`, `Pick the most recent unit in my ${phys} notes and explain its key ideas with a worked example.`],
     ["Quiz me on my weak spots", "Quiz me one question at a time on the topics I've been getting wrong."],
-    ["Make a study plan", "Help me make a study plan for my next test."]
+    ["Make a study plan", "Help me make a study plan for my next test."],
+    ["Teach it back", "Teach-back: I'll teach you a topic from my notes. Ask me which one first."],
+    ["Check my work (photo)", "__photo"]
   ];
 };
 function renderChat() {
@@ -116,7 +120,7 @@ function renderChat() {
     inner.innerHTML = `<div style="padding-top:6vh"><div class="eyebrow">${esc(Notes.vault || "")} · ${Notes.list.length} notes</div><h2 style="margin-top:6px">What are we studying?</h2>
       <p class="muted">Ask anything about your classes. The tutor searches your notes and your agenda first and links the notes it used.</p>
       <div class="starters">${STARTERS().map(([t, q]) => `<button data-q="${esc(q)}" data-ai><b>${esc(t)}</b></button>`).join("")}</div></div>`;
-    inner.querySelectorAll("[data-q]").forEach(b => { b.disabled = !AI.ok; b.onclick = () => send(b.dataset.q); });
+    inner.querySelectorAll("[data-q]").forEach(b => { b.disabled = !AI.ok; b.onclick = () => b.dataset.q === "__photo" ? (PHONE || !docket.saveImage ? toast("Pictures work in Docket on your PC.") : $("#picFile").click()) : send(b.dataset.q); });
     return;
   }
   inner.innerHTML = turns.map((t, i) => t.role === "user" ? `<div class="msg user">${picsHtml(t.pics)}${mathText(t.text)}</div>`
@@ -203,7 +207,7 @@ async function send(text) {
   if (location.hash !== "#chat") location.hash = "chat";
   box.value = "";
   const pics = Pics.list.splice(0).map(p => ({ name: p.name, path: p.path })); paintPics();
-  if (!text) text = pics.length ? "Help me with this picture." : "";
+  if (!text) text = pics.length ? "Help me with this picture. If it's my work on a problem, check every step and tell me the first one that's wrong." : "";
   if (!Chat.id) Chat.id = "chat_" + uid8();
   const id = Chat.id;
   const prev = Store.get(id) || { kind: "chat", title: text.slice(0, 60), turns: [] };
@@ -256,6 +260,13 @@ function wirePicker(id, get, set) {
   $("#" + id + "Text").addEventListener("input", e => { set(e.target.value); root.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); });
 }
 function contextFor(topic) {
+  if (/^my mistakes$/i.test(topic.trim())) {
+    const open = Mistakes.open().slice(0, 12);
+    if (!open.length) throw new Error("No open mistakes right now.");
+    const notes = [...new Set(open.map(m => m.source))].map(t => Notes.resolve(t)).filter(Boolean);
+    return { text: `<missed_questions>\n${open.map(m => `Q: ${m.question}\nHe answered: ${m.given}\nCorrect: ${m.answer}\nWhy he thinks he missed it: ${MISS[m.type] || "not tagged"}`).join("\n\n")}\n</missed_questions>\n\n` + notes.map(n => `<note path="${n.p}">\n${n.x.slice(0, 8000)}\n</note>`).join("\n\n"),
+      used: notes.map(n => n.t), label: "NEW questions that test the same ideas as the questions he missed below (not the same questions reworded): change the numbers, the context or the representation, and target the exact misunderstanding his wrong answer shows" };
+  }
   // Interleaved, spaced review across every class: weak spots, notes not practiced lately, and a sample of
   // each course's unit notes, mixed so consecutive questions come from different units.
   if (/^mixed review$/i.test(topic.trim())) {
@@ -325,6 +336,37 @@ function startSavedQuiz(n, count) {
   Quiz.topic = d.title; Quiz.from = { note: n, n: count }; Quiz.data = { title: d.title + (count ? ` (${qs.length} random)` : ""), questions: qs, sources: d.sources }; Quiz.answers = []; Quiz.conf = [];
   renderQuiz();
 }
+/* Practice exam: timed, answers hidden until he submits (or time runs out), then graded like a quiz. */
+function renderExam() {
+  const area = $("#quizArea"), qs = Quiz.data.questions, picked = Quiz.picks.filter(x => x != null).length;
+  area.innerHTML = `<div class="head exhead"><div><h3>${esc(Quiz.data.title)}</h3><p class="src">${picked} of ${qs.length} answered · no feedback until you submit</p></div>
+      <div class="row"><span class="exclock" id="exClock"></span><button class="btn primary sm" id="exSubmit">Submit exam</button></div></div>
+    ${qs.map((q, i) => `<div class="panel q" data-i="${i}"><div class="num">Question ${i + 1}</div><div class="md">${md(q.question)}</div>
+      <div class="choices">${q.choices.map((c, j) => `<button class="choice${Quiz.picks[i] === j ? " picked" : ""}" data-xj="${j}"><span class="md">${md(c)}</span></button>`).join("")}</div></div>`).join("")}
+    <div class="row"><button class="btn primary" id="exSubmit2">Submit exam</button></div>`;
+  area.querySelectorAll("[data-xj]").forEach(b => b.onclick = () => { const i = +b.closest(".q").dataset.i; Quiz.picks[i] = +b.dataset.xj; b.closest(".choices").querySelectorAll(".choice").forEach(x => x.classList.toggle("picked", x === b)); area.querySelector(".exhead .src").textContent = `${Quiz.picks.filter(x => x != null).length} of ${qs.length} answered · no feedback until you submit`; });
+  const submit = () => { const left = qs.length - Quiz.picks.filter(x => x != null).length; if (left && Quiz.exam.end > Date.now() && !confirm(`${left} question${left > 1 ? "s are" : " is"} unanswered. Submit anyway?`)) return; submitExam(); };
+  $("#exSubmit").onclick = submit; $("#exSubmit2").onclick = submit;
+  clearInterval(Quiz.exTimer);
+  const tick = () => { const ms = Quiz.exam.end - Date.now(), el = $("#exClock"); if (!el) return clearInterval(Quiz.exTimer); if (ms <= 0) { clearInterval(Quiz.exTimer); toast("Time's up. Your exam was submitted."); return submitExam(); } el.textContent = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")} left`; el.classList.toggle("low", ms < 120000); };
+  Quiz.exTimer = setInterval(tick, 500); tick();
+}
+function submitExam() {
+  clearInterval(Quiz.exTimer);
+  const qs = Quiz.data.questions;
+  Quiz.exam.done = true; Quiz.exam.used = Math.min(Date.now(), Quiz.exam.end) - Quiz.exam.start;
+  qs.forEach((q, i) => { const j = Quiz.picks[i]; answer(i, j == null ? { given: "(skipped)", verdict: "incorrect" } : { pick: j, given: q.choices[j], verdict: j === q.answer_index ? "correct" : "incorrect" }); });
+  Learner.record("practice_exam", { topic: Quiz.topic, score: `${Quiz.answers.filter(a => a.verdict === "correct").length}/${qs.length}`, minutes_used: Math.round(Quiz.exam.used / 60000), minutes_allowed: Quiz.exam.minutes });
+  renderQuiz();
+}
+// A rough AP band from multiple-choice accuracy. Cutoffs change every year and the free response is the other
+// half, so this is labeled as an estimate (third-party estimates put a 5 near 75% and a 3 near 45%).
+function examSummary(right, n) {
+  const pct = right / n * 100, mins = Math.round(Quiz.exam.used / 60000);
+  const ap = /\bAP\b/i.test(Quiz.topic + " " + Quiz.data.title + " " + Quiz.data.sources.join(" "));
+  const band = pct >= 75 ? 5 : pct >= 60 ? 4 : pct >= 45 ? 3 : pct >= 35 ? 2 : 1;
+  return `<p style="margin:0">${Math.round(pct)}% in ${mins} of ${Quiz.exam.minutes} minutes.${ap ? ` If the whole exam went like this, that's roughly in <b>${band === 5 ? "5" : band + "–" + (band + 1)}</b> range. That's a rough estimate: AP cutoffs change every year, and this is only multiple choice.` : ""}</p>${mins >= Quiz.exam.minutes ? `<p class="muted small" style="margin:0">You used all the time: practice pacing by skipping hard questions and coming back.</p>` : ""}`;
+}
 // How well his confidence matched his results (metacognition).
 function calibration(qs) {
   const rows = CONF.map(([k, l]) => { const as = Quiz.answers.filter(a => a?.conf === k); return as.length ? `${l}: ${as.filter(a => a.verdict === "correct").length} of ${as.length} right` : ""; }).filter(Boolean);
@@ -334,28 +376,33 @@ function calibration(qs) {
 }
 function renderQuiz() {
   const area = $("#quizArea");
-  if (Quiz.busy) { area.innerHTML = `<div class="panel empty"><p class="thinking">Writing ${Quiz.count} questions from your notes on ${esc(Quiz.topic)}… this usually takes under a minute.</p><button class="btn sm" id="qStop">Stop</button></div>`; $("#qStop").onclick = () => Quiz.ctl?.abort(); return; }
+  if (Quiz.busy) { area.innerHTML = `<div class="panel empty"><p class="thinking">Writing ${Quiz.exam ? Quiz.exam.n : Quiz.count} ${Quiz.exam ? "exam " : ""}questions from your notes on ${esc(Quiz.topic)}… this usually takes under a minute.</p><button class="btn sm" id="qStop">Stop</button></div>`; $("#qStop").onclick = () => Quiz.ctl?.abort(); return; }
   if (!Quiz.data) {
+    clearInterval(Quiz.exTimer); Quiz.exam = null;
     const saved = savedQuizzes();
     const savedHtml = saved.length ? `<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3>Quizzes in Cortex</h3><p class="muted small" style="margin:0">Ready-made quizzes saved as notes. No AI needed to take them.</p>
       <label class="f">Questions<select id="sqCount"><option value="10">10 random</option><option value="25">25 random</option><option value="0">All</option></select></label>
       ${saved.map((n, i) => `<div class="row"><button class="btn primary" data-sq="${i}">${esc(n.t)}</button><span class="muted small">${n.n} questions</span></div>`).join("")}</div>` : "";
     area.innerHTML = savedHtml + `<div class="panel" style="display:flex;flex-direction:column;gap:14px"><h3>Pick a topic</h3>${topicPicker("qPick", Quiz.topic)}
       <div class="grid2"><label class="f">Questions<select id="qCount">${[5, 10, 15].map(n => `<option${n === Quiz.count ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label class="f">Type<select id="qKinds"><option value="mixed">Mixed</option><option value="mc">Multiple choice</option><option value="short">Short answer</option><option value="frq">AP free response</option></select></label></div>
-      <div class="row"><button class="btn primary" id="qGo" data-ai>Make quiz</button></div></div>`;
+      <label class="f">Type<select id="qKinds"><option value="mixed">Mixed</option><option value="mc">Multiple choice</option><option value="short">Short answer</option><option value="frq">AP free response</option><option value="concept">Concept check (misconceptions)</option><option value="rank">Ranking tasks</option></select></label></div>
+      <div class="row"><button class="btn primary" id="qGo" data-ai>Make quiz</button></div></div>
+      <div class="panel" style="display:flex;flex-direction:column;gap:10px"><h3>Practice exam</h3><p class="muted small" style="margin:0">Timed multiple choice at AP pace (2 minutes a question) on the topic above, with no feedback until you submit, like the real thing. Missed questions go to your mistake log.</p>
+        <div class="row"><select id="exN" style="width:auto">${[10, 20].map(n => `<option value="${n}">${n} questions · ${n * 2} min</option>`).join("")}</select><button class="btn" id="exGo" data-ai>Start timed exam</button></div></div>`;
     $("#qKinds").value = Quiz.kinds;
     wirePicker("qPick", () => Quiz.topic, t => Quiz.topic = t);
     $("#qCount").onchange = e => Quiz.count = +e.target.value; $("#qKinds").onchange = e => Quiz.kinds = e.target.value;
-    $("#qGo").disabled = !AI.ok; $("#qGo").onclick = makeQuiz;
+    $("#qGo").disabled = !AI.ok; $("#qGo").onclick = () => { Quiz.exam = null; makeQuiz(); };
+    $("#exGo").disabled = !AI.ok; $("#exGo").onclick = () => { const n = +$("#exN").value; Quiz.exam = { n, minutes: n * 2 }; makeQuiz(); };
     area.querySelectorAll("[data-sq]").forEach(b => b.onclick = () => startSavedQuiz(saved[+b.dataset.sq], +$("#sqCount").value));
     return;
   }
+  if (Quiz.exam?.start && !Quiz.exam.done) return renderExam();
   const qs = Quiz.data.questions; const done = Quiz.answers.filter(Boolean).length;
   const right = Quiz.answers.filter(a => a && a.verdict === "correct").length + 0.5 * Quiz.answers.filter(a => a && a.verdict === "partly").length;
   area.innerHTML = `<div class="head"><div><h3>${esc(Quiz.data.title)}</h3><p class="src">${esc(Quiz.data.sources.join(" · "))}</p></div><div class="muted small" style="font-family:var(--mono)">${done}/${qs.length} answered</div></div>
     ${qs.map((q, i) => qCard(q, i)).join("")}
-    ${done === qs.length ? `<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Result</div><div class="score">${right} / ${qs.length}</div>${calibration(qs)}
+    ${done === qs.length ? `<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Result</div><div class="score">${right} / ${qs.length}</div>${Quiz.exam?.done ? examSummary(right, qs.length) : calibration(qs)}
       <div class="row"><button class="btn primary" id="qAgain" data-ai>New quiz on the same topic</button>${right < qs.length ? `<button class="btn" id="qExplain" data-ai>Explain what I missed</button>` : ""}<button class="btn" id="qCopy">Copy results</button><button class="btn" id="qNew">Pick another topic</button></div></div>` : ""}`;
   area.querySelectorAll("[data-ai]").forEach(b => b.disabled = !AI.ok);
   area.querySelectorAll(".q").forEach(el => wireQ(el));
@@ -370,6 +417,42 @@ const inlineLink = t => mdInline(`[[${t}]]`);
 // Confidence before answering: a confident mistake (or a lucky guess) becomes a "Fix these" flashcard due
 // soon, because confident errors are the easiest to fix for good once re-tested a day or two later.
 const CONF = [["sure", "Sure"], ["think", "Think so"], ["guess", "Guessing"]];
+/* Mistake log (an "error log" / exam wrapper): every missed question is saved, he tags why he missed it,
+   the profile page shows the patterns, and the tutor sees them. Re-testing a mistake correctly marks it fixed. */
+const MISS = { concept: "Didn't know the idea", step: "A step went wrong", rep: "Mixed up a graph or diagram", careless: "Careless slip", misread: "Misread the question" };
+const MISS_TIP = {
+  concept: "Re-learn the idea, then explain it back in your own words before practicing again.",
+  step: "Write every step on its own line and check each one against the rule it uses.",
+  careless: "Before you move on, redo the last line and check units and signs. Slow down on the easy ones.",
+  misread: "Underline what the question asks for and circle the givens before you start.",
+  rep: "Say out loud what each axis or arrow means before reading it: slope, height and area of a graph mean different things.",
+};
+const Mistakes = {
+  all() { return Store.all("mistake").sort((a, b) => (b.when || "").localeCompare(a.when || "")); },
+  open() { return this.all().filter(m => !m.fixed); },
+  log(q, a) {
+    const old = this.all().find(m => m.question === q.question && !m.fixed);
+    const id = old?.id || "mis_" + uid8();
+    Store.put(id, { ...(old || {}), kind: "mistake", when: stamp(), question: q.question, choices: q.choices || [], answer_index: q.answer_index ?? -1, answer: q.answer, explanation: q.explanation || "", source: q.source || "", given: a.given, verdict: a.verdict, conf: a.conf || "", type: old?.type || "", times: (old?.times || 0) + 1, frq: !!q.frq });
+    return id;
+  },
+  tag(id, type) { const m = Store.get(id); if (m) Store.put(id, { ...m, type: m.type === type ? "" : type }); },
+  fixed(id) { const m = Store.get(id); if (m) Store.put(id, { ...m, fixed: todayISO() }); },
+  // For the tutor's instructions: the pattern in his recent mistakes.
+  summary() {
+    const recent = this.all().filter(m => m.when >= addDays(todayISO(), -30));
+    if (!recent.length) return "";
+    const by = {}; for (const m of recent) by[m.type || "untagged"] = (by[m.type || "untagged"] || 0) + 1;
+    return `<mistake_log>\nMicah's missed quiz questions in the last 30 days, by why he says he missed them: ${Object.entries(by).map(([k, n]) => `${MISS[k] || "not tagged"}: ${n}`).join("; ")}. Unfixed: ${recent.filter(m => !m.fixed).length}. When it fits, coach the habit that prevents his most common kind of mistake.\nRecent: ${recent.slice(0, 6).map(m => `"${m.question.replace(/\s+/g, " ").slice(0, 120)}" (he said ${String(m.given).slice(0, 60)}; ${MISS[m.type] || "untagged"}${m.source ? `; ${m.source}` : ""})`).join(" | ")}\n</mistake_log>`;
+  },
+};
+const missChips = id => { const m = Store.get(id) || {}; return `<div class="miss" data-mid="${esc(id)}"><span>Why did you miss it?</span>${Object.entries(MISS).map(([k, l]) => `<button type="button" data-miss="${k}" class="${m.type === k ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-miss="explain" class="ex">Explain my mistake</button></div>`; };
+function retestMistakes(list = Mistakes.open()) {
+  const qs = list.slice(0, 15).map(m => ({ kind: m.choices?.length >= 2 ? "multiple_choice" : "short_answer", question: m.question, choices: m.choices || [], answer_index: m.answer_index, answer: m.answer, explanation: m.explanation, source: m.source, mid: m.id, ...(m.frq ? { frq: true } : {}) }));
+  if (!qs.length) return toast("No open mistakes to re-test. Nice.");
+  Quiz.topic = "My mistakes"; Quiz.from = null; Quiz.data = { title: `Re-test: ${qs.length} mistake${qs.length > 1 ? "s" : ""}`, questions: qs, sources: [...new Set(qs.map(q => q.source).filter(Boolean))] }; Quiz.answers = []; Quiz.conf = [];
+  location.hash = "quiz"; renderQuiz();
+}
 function confNote(a) {
   if (a.conf === "sure" && a.verdict !== "correct") return `<p class="small" style="margin:6px 0 0"><b>You were sure about this one.</b> Confident mistakes are the easiest to fix for good: it's in your <i>Fix these</i> cards for tomorrow.</p>`;
   if (a.conf === "guess" && a.verdict === "correct") return `<p class="small" style="margin:6px 0 0">Right, but you were guessing, so it's in your <i>Fix these</i> cards to make it stick.</p>`;
@@ -387,12 +470,13 @@ function qCard(q, i) {
     ${a ? "" : `<div class="conf" role="group" aria-label="How sure are you?"><span>How sure are you?</span>${CONF.map(([k, l]) => `<button type="button" data-conf="${k}" class="${Quiz.conf[i] === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${mc ? `<div class="choices">${q.choices.map((c, j) => `<button class="choice${a ? (j === q.answer_index ? " right" : (a.pick === j ? " wrong" : "")) : ""}" data-j="${j}" ${a ? "disabled" : ""}><span class="md">${md(c)}</span></button>`).join("")}</div>`
       : a ? `<div class="msg user" style="align-self:stretch;max-width:none">${mathText(a.given)}</div>` : `${q.frq ? `<p class="muted small" style="margin:0">Answer every part. Show your reasoning and equations the way you would on the exam; it's graded point by point.</p>` : ""}<div class="ans${q.frq ? " frq" : ""}" data-placeholder="Your answer" aria-label="Your answer"></div><div class="row"><button class="btn primary sm check" data-ai>Check</button><button class="btn sm skip">Show answer</button></div>`}
-    ${a ? `<div class="verdict ${a.verdict}"><b>${{ correct: "Correct", partly: "Partly right", incorrect: "Not quite" }[a.verdict]}${a.points ? ` · ${esc(a.points)} points` : ""}</b>${confNote(a)}${a.feedback ? `<div class="md">${md(a.feedback)}</div>` : ""}
+    ${a ? `<div class="verdict ${a.verdict}"><b>${{ correct: "Correct", partly: "Partly right", incorrect: "Not quite" }[a.verdict]}${a.points ? ` · ${esc(a.points)} points` : ""}</b>${confNote(a)}${a.mid ? missChips(a.mid) : ""}${a.feedback ? `<div class="md">${md(a.feedback)}</div>` : ""}
       ${!mc || a.verdict !== "correct" ? `<div class="md" style="margin-top:6px"><b>Answer:</b> ${md(q.answer)}</div>` : ""}<div class="md" style="margin-top:6px">${md(q.explanation)}</div></div><div class="src">From ${inlineLink(q.source)}</div>` : ""}
   </div>`;
 }
 function wireQ(el) {
   const i = +el.dataset.i, q = Quiz.data.questions[i];
+  el.querySelectorAll("[data-miss]").forEach(b => b.onclick = () => { const m = b.closest("[data-mid]").dataset.mid; if (b.dataset.miss === "explain") { const x = Store.get(m); return askInChat(`I got this wrong${x.type ? ` (I think it was: ${MISS[x.type]?.toLowerCase()})` : ""}. Find exactly where my thinking went wrong, then give me one similar question to try.\n\nQ: ${x.question}\nMy answer: ${x.given}\nCorrect: ${x.answer}${x.source ? `\nSource: [[${x.source}]]` : ""}`); } Mistakes.tag(m, b.dataset.miss); b.closest(".miss").querySelectorAll("[data-miss]").forEach(y => y.classList.toggle("on", y === b)); });
   el.querySelectorAll("[data-conf]").forEach(b => b.onclick = () => { Quiz.conf[i] = Quiz.conf[i] === b.dataset.conf ? "" : b.dataset.conf; el.querySelectorAll("[data-conf]").forEach(x => x.classList.toggle("on", x.dataset.conf === Quiz.conf[i])); });
   el.querySelectorAll(".choice:not(:disabled)").forEach(b => b.onclick = () => {
     const j = +b.dataset.j, ok = j === q.answer_index;
@@ -424,6 +508,8 @@ Student answer: ${given}`);
 function answer(i, a) {
   const q = Quiz.data.questions[i];
   a.conf = Quiz.conf[i] || "";
+  if (a.verdict !== "correct" && a.given !== "(skipped)") a.mid = Mistakes.log(q, a);
+  if (q.mid && a.verdict === "correct") Mistakes.fixed(q.mid);
   Quiz.answers[i] = a;
   if (a.conf === "sure" && a.verdict !== "correct") fixCard(q, 1);
   else if (a.conf === "guess" && a.verdict === "correct") fixCard(q, 2);
@@ -437,13 +523,18 @@ async function makeQuiz() {
   const topic = (Quiz.topic || "").trim(); if (!topic) return toast("Pick or type a topic first.");
   if (!AI.ok) return toast(AI.errText({ code: "no_claude" }));
   let ctx; try { ctx = contextFor(topic); } catch (e) { return toast(e.message); }
-  const frq = Quiz.kinds === "frq";
-  const mix = { mc: "only multiple choice", short: "only short answer", mixed: "about two-thirds multiple choice, the rest short answer" }[Quiz.kinds] || "";
+  if (Quiz.exam?.done) Quiz.exam = null;
+  const exam = Quiz.exam && !Quiz.exam.start;
+  const kinds = exam ? "mc" : Quiz.kinds, count = exam ? Quiz.exam.n : Quiz.count;
+  const frq = kinds === "frq";
+  const mix = { mc: "only multiple choice", short: "only short answer", mixed: "about two-thirds multiple choice, the rest short answer",
+    concept: "only multiple choice concept questions with little or no calculation, each aimed at a well-documented student misconception for this topic (in physics, e.g. a force is needed to keep something moving, heavier objects fall faster, velocity and acceleration point the same way, a graph is a picture of the path, action-reaction forces cancel; in calculus, e.g. the derivative is the function's value, average value vs average rate of change, area is always positive). Make the wrong choices the answers a student with that misconception would pick, and in explanation name the misconception and why it's tempting",
+    rank: "only ranking tasks (short answer): describe 3 to 5 variations of one situation labeled A, B, C... that differ in one or two quantities and ask him to rank them by some quantity (greatest to least, noting ties) and explain his reasoning in a sentence. answer gives the ranking (e.g. 'B > A = D > C') and the reason. These test reasoning, not plugging in numbers" }[kinds] || "";
   Quiz.from = null; Quiz.busy = true; Quiz.ctl = new AbortController(); renderQuiz();
   try {
     const r = await AI.json(`${Learner.systemBlock()}
 
-${frq ? `Write ${Math.min(Quiz.count, 3)} AP-style free-response questions for Micah on: ${ctx.label}, like the real AP exam for this course. Each has a short setup and parts (a), (b), (c)... worth 1 point each, 4 to 7 points total. For AP Physics 1 use the 2025 exam's four types (Mathematical Routines; Translation Between Representations, e.g. draw a free-body diagram or energy bar chart, then write equations consistent with it; Experimental Design and Analysis; Qualitative/Quantitative Translation: make and justify a claim, derive it from a fundamental principle, show they agree), one type per question, and say which type it is. For AP Calc use the real FRQ style (a context, a table or graph described in words, justify with theorems). Every question is kind "short_answer" with choices [] and answer_index -1. "answer" is a complete model answer followed by "Scoring:" and one line per point, "(a) 1 pt: ...". Questions must be answerable in words and equations typed on a keyboard; if a part asks for a drawing, ask him to describe it instead (e.g. list the forces with directions).` : `Write a ${Quiz.count}-question practice quiz for Micah on: ${ctx.label}. Use ${mix}.`}
+${frq ? `Write ${Math.min(count, 3)} AP-style free-response questions for Micah on: ${ctx.label}, like the real AP exam for this course. Each has a short setup and parts (a), (b), (c)... worth 1 point each, 4 to 7 points total. For AP Physics 1 use the 2025 exam's four types (Mathematical Routines; Translation Between Representations, e.g. draw a free-body diagram or energy bar chart, then write equations consistent with it; Experimental Design and Analysis; Qualitative/Quantitative Translation: make and justify a claim, derive it from a fundamental principle, show they agree), one type per question, and say which type it is. For AP Calc use the real FRQ style (a context, a table or graph described in words, justify with theorems). Every question is kind "short_answer" with choices [] and answer_index -1. "answer" is a complete model answer followed by "Scoring:" and one line per point, "(a) 1 pt: ...". Questions must be answerable in words and equations typed on a keyboard; if a part asks for a drawing, ask him to describe it instead (e.g. list the forces with directions).` : `Write a ${count}-question ${exam ? "timed practice exam, in the style and difficulty of the real AP (or class test) multiple-choice section," : "practice quiz"} for Micah on: ${ctx.label}. Use ${mix}.`}
 Base every question on the notes below and test understanding, not trivia. Vary difficulty from easy to hard, and use the learner profile: spend more questions on his weak spots and misconceptions, and use his interests in word problems.
 Multiple choice: 4 choices, one correct, plausible distractors, answer_index is 0-3. Short answer: choices is [] and answer_index is -1.
 explanation teaches why the answer is right. source is the exact note title it came from. Use LaTeX ($...$) for math.
@@ -453,8 +544,9 @@ Reply with only JSON: {"title": "...", "questions": [{"kind": "multiple_choice" 
 ${ctx.text}`, { signal: Quiz.ctl.signal });
     const qs = (r?.questions || []).filter(q => q && q.question && q.answer).map(q => ({ ...q, choices: !frq && Array.isArray(q.choices) ? q.choices.map(String) : [], kind: !frq && Array.isArray(q.choices) && q.choices.length >= 2 ? "multiple_choice" : "short_answer", answer_index: Number(q.answer_index), source: String(q.source || ""), ...(frq ? { frq: true } : {}) }));
     if (!qs.length) throw { code: "invalid_json" };
-    Quiz.data = { title: String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = [];
-  } catch (e) { if (e.code !== "cancelled") toast(AI.errText(e)); }
+    Quiz.data = { title: (exam ? "Practice exam: " : "") + String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = [];
+    if (exam) { Quiz.picks = []; Quiz.exam.start = Date.now(); Quiz.exam.end = Date.now() + Quiz.exam.minutes * 60000; }
+  } catch (e) { if (exam) Quiz.exam = null; if (e.code !== "cancelled") toast(AI.errText(e)); }
   finally { Quiz.busy = false; renderQuiz(); }
 }
 
@@ -462,13 +554,46 @@ ${ctx.text}`, { signal: Quiz.ctl.signal });
 const Cards = { topic: "", count: 12, busy: false, review: null, show: false, ctl: null };
 function allCards() { return Store.all("card"); }
 function dueCards() { const t = todayISO(); return allCards().filter(c => (c.due || t) <= t); }
-function sm2(c, g) {
-  let { reps = 0, interval = 0, ease = 2.5 } = c;
-  if (g < 3) { reps = 0; interval = 0; }
-  else { reps += 1; interval = reps === 1 ? 1 : reps === 2 ? 6 : Math.round(interval * ease); }
-  ease = Math.max(1.3, ease + 0.1 - (5 - g) * (0.08 + (5 - g) * 0.02));
-  return { reps, interval, ease: Math.round(ease * 100) / 100, due: addDays(todayISO(), interval) };
-}
+/* FSRS-6 scheduling (replaced SM-2 in Dec 2026): it predicts how likely he is to remember each card and
+   schedules it for when that drops to 90%, so it needs fewer reviews for the same memory. Formulas and default
+   weights follow the official ts-fsrs FSRS-6 code. Old SM-2 cards are converted the first time they're graded.
+   Buttons: Forgot = 1 (Again), Hard = 2, Good = 3, Easy = 4. */
+const FSRS = (() => {
+  const w = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
+  const decay = -w[20], factor = Math.pow(0.9, 1 / decay) - 1, SMIN = 0.001, SMAX = 36500;
+  const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+  const initD = g => w[4] - Math.exp((g - 1) * w[5]) + 1;
+  const R = (t, S) => Math.pow(1 + factor * t / S, decay);
+  const daysBetween = (a, b) => Math.max(0, Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5));
+  function next(st, t, g) {
+    if (!st) return { S: clamp(w[g - 1], SMIN, SMAX), D: clamp(initD(g), 1, 10) };
+    const { S, D } = st, r = R(t, S);
+    let nS;
+    if (t === 0) { const sinc = Math.pow(S, -w[19]) * Math.exp(w[17] * (g - 3 + w[18])); nS = S * (g >= 2 ? Math.max(sinc, 1) : sinc); }
+    else if (g === 1) nS = Math.min(S / Math.exp(w[17] * w[18]), w[11] * Math.pow(D, -w[12]) * (Math.pow(S + 1, w[13]) - 1) * Math.exp((1 - r) * w[14]));
+    else nS = S * (1 + Math.exp(w[8]) * (11 - D) * Math.pow(S, -w[9]) * (Math.exp((1 - r) * w[10]) - 1) * (g === 2 ? w[15] : 1) * (g === 4 ? w[16] : 1));
+    const dD = D + (-w[6] * (g - 3)) * (10 - D) / 9;
+    return { S: clamp(nS, SMIN, SMAX), D: clamp(w[7] * initD(4) + (1 - w[7]) * dD, 1, 10) };
+  }
+  // A card's memory state, converting an SM-2 card (interval and ease) the first time.
+  function state(c) {
+    if (c.fs) return c.fs;
+    if (!c.reps) return null;
+    const last = addDays(c.due || todayISO(), -(c.interval || 0));
+    return { S: Math.max(c.interval || 1, 0.5), D: clamp(10 - ((c.ease || 2.5) - 1.3) * 4.2, 1, 10), last };
+  }
+  function schedule(c, g) {
+    const old = state(c), today = todayISO();
+    const ns = next(old, old ? daysBetween(old.last || today, today) : 0, g);
+    const interval = g === 1 ? 0 : clamp(Math.round(ns.S), 1, 365);
+    return { fs: { S: Math.round(ns.S * 1000) / 1000, D: Math.round(ns.D * 1000) / 1000, last: today }, reps: g === 1 ? 0 : (c.reps || 0) + 1, interval, due: addDays(today, interval), lapses: (c.lapses || 0) + (g === 1 && old ? 1 : 0) };
+  }
+  // Chance he remembers it today (for the deck list).
+  const recall = c => { const st = state(c); return st ? R(daysBetween(st.last || todayISO(), todayISO()), st.S) : null; };
+  return { schedule, recall, next, R };
+})();
+const GRADE = { 0: 1, 3: 2, 4: 3, 5: 4 }; // the buttons' old SM-2 grades → FSRS ratings
+function sm2(c, g) { return FSRS.schedule(c, GRADE[g] ?? 3); }
 function previewDays(c, g) { const n = sm2(c, g).interval; return n === 0 ? "today" : n === 1 ? "1 day" : n + " days"; }
 function renderDue() { const n = dueCards().length; const el = $("#dueCount"); el.hidden = !n; el.textContent = n; }
 function renderCards() {
@@ -590,7 +715,7 @@ function openNote(path) {
   const d = $("#drawer");
   const link = p => { const h = Notes.resolve(p); return h ? `<a class="wl chip" data-note="${esc(h.p)}">${esc(h.t)}</a>` : ""; };
   d.innerHTML = `<header><div style="min-width:0"><div class="src">${esc(n.p)}</div><h2 style="margin-top:4px">${esc(n.t)}</h2></div><button class="btn sm" id="dClose" aria-label="Close note">Close</button></header>
-    <div class="body"><div class="row"><button class="btn sm primary" id="dAsk" data-ai>Explain this note</button><button class="btn sm" id="dQuiz" data-ai>Quiz me on it</button><button class="btn sm" id="dCards" data-ai>Make cards</button><button class="btn sm" id="dObs">Open in Cortex</button></div>
+    <div class="body"><div class="row"><button class="btn sm primary" id="dAsk" data-ai>Explain this note</button><button class="btn sm" id="dTeach" data-ai>Teach it back</button><button class="btn sm" id="dQuiz" data-ai>Quiz me on it</button><button class="btn sm" id="dCards" data-ai>Make cards</button><button class="btn sm" id="dObs">Open in Cortex</button></div>
     <div class="md">${md(Notes.body(n))}</div>
     ${n.l.length ? `<div><div class="eyebrow">Links to</div><div class="links" style="margin-top:8px">${n.l.map(link).join("")}</div></div>` : ""}
     ${n.b.length ? `<div><div class="eyebrow">Linked from</div><div class="links" style="margin-top:8px">${n.b.map(link).join("")}</div></div>` : ""}</div>`;
@@ -599,13 +724,29 @@ function openNote(path) {
   $("#dObs").hidden = PHONE;
   $("#dObs").onclick = async () => { if (!(await docket.openInCortex(n.p))) toast("Cortex isn't installed, so the note opened in your default Markdown app."); };
   $("#dAsk").onclick = () => { d.hidden = true; askInChat(`Read [[${n.p.replace(/\.md$/, "")}]] and teach me its key ideas, with a worked example. Then check my understanding with one question.`); };
+  $("#dTeach").onclick = () => { d.hidden = true; askInChat(`Teach-back: I'll teach you [[${n.p.replace(/\.md$/, "")}]]. You're Sam; start by asking me what it's about.`); };
   $("#dQuiz").onclick = () => { d.hidden = true; Quiz.topic = n.t; Quiz.data = null; location.hash = "quiz"; setTimeout(makeQuiz, 0); };
   $("#dCards").onclick = () => { d.hidden = true; Cards.topic = n.t; location.hash = "cards"; setTimeout(makeCards, 0); };
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) $("#drawer").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) { $("#drawer").hidden = true; if ($("#drawer .calm")) $("#drawer").innerHTML = ""; } });
 
 /* ---------------- profile view ---------------- */
+function renderMistakes() {
+  const el = $("#mistakes"); if (!el) return;
+  const all = Mistakes.all(), open = all.filter(m => !m.fixed);
+  if (!all.length) { el.innerHTML = `<p class="muted" style="margin:0">Missed quiz questions land here. Tag why you missed each one and the patterns show up, with a tip for the most common kind.</p>`; return; }
+  const by = {}; for (const m of all.filter(m => m.when >= addDays(todayISO(), -30))) if (m.type) by[m.type] = (by[m.type] || 0) + 1;
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0], max = Math.max(1, ...Object.values(by));
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><span class="muted small">${open.length} to fix · ${all.length - open.length} fixed</span><span class="row"><button class="btn primary sm" id="mRetest" ${open.length ? "" : "disabled"}>Re-test my mistakes</button><button class="btn sm" id="mSimilar" data-ai ${open.length ? "" : "disabled"}>Practice similar ones</button></span></div>
+    ${Object.keys(by).length ? `<div class="bars" style="margin-top:10px">${Object.entries(MISS).map(([k, l]) => `<div class="bar"><span class="t">${l}</span><span class="track"><span class="fill" style="width:${(by[k] || 0) / max * 100}%;background:var(--c1)"></span></span><span class="n">${by[k] || 0}</span></div>`).join("")}</div>
+      ${top ? `<p class="small" style="margin:8px 0 0"><b>Most common lately: ${MISS[top[0]].toLowerCase()}.</b> ${MISS_TIP[top[0]]}</p>` : ""}` : `<p class="muted small">Tag why you missed each question (right under the answer) to see your patterns.</p>`}
+    <div class="mlist">${open.slice(0, 8).map(m => `<div class="mitem"><div class="md small">${md(m.question.slice(0, 300))}</div><div class="muted small">You said: ${mathText(String(m.given).slice(0, 120))} · ${m.type ? MISS[m.type] : "not tagged"}${m.times > 1 ? ` · missed ${m.times}×` : ""}${m.source ? ` · ${inlineLink(m.source)}` : ""}</div></div>`).join("")}</div>`;
+  $("#mRetest").onclick = () => retestMistakes();
+  $("#mSimilar").disabled ||= !AI.ok;
+  $("#mSimilar").onclick = () => { Quiz.topic = "my mistakes"; Quiz.kinds = "mixed"; Quiz.count = 5; Quiz.data = null; location.hash = "quiz"; setTimeout(makeQuiz, 0); };
+}
 function renderProfile() {
+  renderMistakes();
   const d = Learner.doc, pending = (d.evidence || []).length;
   $("#profileView").innerHTML = md(Learner.profile());
   const btn = $("#learnNow"); btn.disabled = !AI.ok || !pending || Learner.busy;

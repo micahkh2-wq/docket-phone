@@ -437,3 +437,19 @@ a.wl.missing { color: var(--muted); }
 .bsegs li.done { text-decoration: line-through; }
 .bsegs .m { font: .78rem var(--mono); min-width: 28px; text-align: right; }
 .course .ch .links button.lnk { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+.q .miss { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: .8rem; color: var(--muted); }
+.q .miss button { font-size: .78rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.q .miss button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.q .miss button.ex { border-style: dashed; }
+#mistakes .mlist { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+#mistakes .mitem { border-top: 1px solid var(--line); padding-top: 8px; }
+.choice.picked { border-color: var(--accent); background: var(--accent-soft); }
+.exhead { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0; }
+.exclock { font: 600 1.1rem var(--mono); font-variant-numeric: tabular-nums; }
+.exclock.low { color: var(--bad); }
+.calm { display: flex; flex-direction: column; gap: 16px; }
+.calm .card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.calm .card h3 { margin: 0 0 4px; font-size: 1rem; }
+.calm .card p { margin: 0; }
+.calm textarea { width: 100%; }
+.ifthen { padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }

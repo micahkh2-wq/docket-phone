@@ -44,6 +44,8 @@ function renderBlock() {
         <label class="f">Time you have<select id="bMin">${[15, 25, 30, 45, 60, 90, 120].map(v => `<option value="${v}"${v === Block.minutes ? " selected" : ""}>${v < 60 ? v + " minutes" : v / 60 + (v === 60 ? " hour" : " hours")}</option>`).join("")}</select></label>
         <label class="f">What's it for?<select id="bGoal">${GOALS.map(([v, l]) => `<option value="${v}"${v === Block.goal ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       </div>
+      <label class="f">What might get in the way? (optional)<input type="text" id="bObst" placeholder="e.g. phone, lacrosse runs late, getting stuck on one problem" value="${esc(Block.obstacle || "")}"></label>
+      ${new Date().getHours() >= 22 ? `<p class="small" style="margin:0;color:var(--warn)">It's late. Sleep after studying is when memory locks in, so the block will stay short and end with sleep.</p>` : ""}
       <div class="row"><button class="btn primary" type="submit" data-ai>Design my study block</button><span class="muted small">${dueCards().length ? `${dueCards().length} flashcards due today will be worked in.` : ""}</span></div>
     </form>`;
   area.querySelectorAll("[data-ai]").forEach(x => x.disabled = !AI.ok);
@@ -52,6 +54,7 @@ function renderBlock() {
   $("#bFocus").oninput = e => Block.focus = e.target.value;
   $("#bMin").onchange = e => Block.minutes = +e.target.value;
   $("#bGoal").onchange = e => Block.goal = e.target.value;
+  $("#bObst").oninput = e => Block.obstacle = e.target.value;
   $("#blockForm").onsubmit = e => { e.preventDefault(); designBlock(); };
   if ($("#bAgain")) $("#bAgain").onclick = () => { Store.put("block_current", { ...b, finished: false, rating: "", at: 0, left: b.segments[0].minutes * 60, running: false, done: [] }); renderBlock(); };
 }
@@ -75,7 +78,7 @@ Design ONE study session for Micah (high school, AP classes) right now.
 - Class: ${course}${focus ? `\n- Topic: ${focus}` : ""}
 - What it's for: ${goal}
 - How well he says he knows it: ${level} (${Block.level}/5)${m ? `. His quiz and card results in this class: ${Math.round(m.acc * 100)}% across ${m.n} notes` : ""}
-- Time: exactly ${Block.minutes} minutes in total
+- Time: exactly ${Block.minutes} minutes in total. It's now ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.${Block.obstacle?.trim() ? `\n- What he thinks might get in the way: ${Block.obstacle.trim()}` : ""}
 - ${test ? `Next ${course} test: ${test.text}, ${test.days === 0 ? "today" : `in ${test.days} day(s)`}` : "No test in the next 3 weeks"}
 - Flashcards due today: ${due.length}${fix ? ` (${fix} are "Fix these" cards: confident mistakes to re-test)` : ""}
 ${saved.length ? `- Ready-made AP Classroom quizzes in Cortex for this class: ${saved.join("; ")}\n` : ""}
@@ -86,6 +89,9 @@ How to design it (these come from learning research, follow them):
 - For test prep, spend most of the time on practice testing and on his weak notes, and mix problem types instead of doing one kind in a row. For homework, use the exact assigned problems from the agenda below (quote them) with the tutor as a hint-giver, not an answer key. For review, spread over several older notes, weak ones first.
 - If flashcards are due, include a review segment for them (about 1 minute per 3 cards, at most 10 minutes).
 - End with a 2 to 3 minute wrap-up: write the 3 main ideas from memory, rate confidence, and name the next thing to study.
+- Sleep matters more than squeezing in more: after 10 pm, or the night before a test, keep work to at most 25 minutes of light review and retrieval (no new material), and end the wrap-up with going to sleep. Teens need 8 to 10 hours, and sleep after studying is when memory consolidates.
+- Add one if-then plan for the most likely obstacle (his, if he named one; otherwise the most likely one for a student studying at home), in the form "If <obstacle>, then I will <specific action>". Planning for obstacles like this raised how much practice high schoolers actually did.
+- For a solid topic, one segment can be teach-back: a chat prompt starting with "Teach-back:" where he explains the topic to the tutor playing a confused classmate.
 - Use animations, diagrams and step-by-step math through the tutor when the topic is about motion, graphs or derivations (say so in the chat prompt).
 
 Each segment's "action" says what Docket's "Go" button opens:
@@ -97,7 +103,7 @@ Each segment's "action" says what Docket's "Go" button opens:
 - {"kind": "none"}: breaks and paper work (textbook problems, writing from memory)
 
 Reply with only JSON:
-{"title": "short name", "why": "one or two sentences: why the session is built this way for his level and goal", "segments": [{"minutes": 5, "type": "warmup" | "learn" | "practice" | "review" | "break" | "wrap", "title": "short", "do": "what to do, 1-3 short sentences, Markdown, $LaTeX$ ok", "notes": ["exact note titles to use"], "action": {"kind": "..."}}]}
+{"title": "short name", "if_then": "If ..., then I will ...", "why": "one or two sentences: why the session is built this way for his level and goal", "segments": [{"minutes": 5, "type": "warmup" | "learn" | "practice" | "review" | "break" | "wrap", "title": "short", "do": "what to do, 1-3 short sentences, Markdown, $LaTeX$ ok", "notes": ["exact note titles to use"], "action": {"kind": "..."}}]}
 
 <agenda>
 ${agendaDigest(14, true) || "(nothing listed)"}
@@ -114,7 +120,7 @@ ${ctx.text}`, { signal: Block.ctl.signal });
     // Keep the total honest: stretch or trim the longest work segment so it adds up to the time he has.
     const diff = Block.minutes - segs.reduce((a, x) => a + x.minutes, 0);
     if (diff) { const big = segs.filter(x => x.type !== "break").sort((a, b) => b.minutes - a.minutes)[0]; if (big) big.minutes = Math.max(2, big.minutes + diff); }
-    await Store.put("block_current", { kind: "block", course, focus, goal: Block.goal, level: Block.level, minutes: Block.minutes, title: String(r.title || `${course} study block`), why: String(r.why || ""), segments: segs, at: 0, left: segs[0].minutes * 60, running: false, done: [], created: stamp() });
+    await Store.put("block_current", { kind: "block", course, focus, goal: Block.goal, level: Block.level, minutes: Block.minutes, title: String(r.title || `${course} study block`), why: String(r.why || ""), ifThen: String(r.if_then || ""), segments: segs, at: 0, left: segs[0].minutes * 60, running: false, done: [], created: stamp() });
   } catch (e) { if (e.code !== "cancelled") toast(AI.errText(e)); }
   finally { Block.busy = false; renderBlock(); }
 }
@@ -125,7 +131,7 @@ function renderRun(b) {
   const area = $("#blockArea"), seg = b.segments[b.at], total = b.segments.reduce((a, x) => a + x.minutes, 0);
   let acc = 0;
   area.innerHTML = `<div class="panel brun">
-    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="eyebrow">${esc(b.course)} · ${total} min</div><h3 style="margin:4px 0">${esc(b.title)}</h3>${b.why ? `<p class="muted small" style="margin:0">${mdInline(b.why)}</p>` : ""}</div>
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="eyebrow">${esc(b.course)} · ${total} min</div><h3 style="margin:4px 0">${esc(b.title)}</h3>${b.why ? `<p class="muted small" style="margin:0">${mdInline(b.why)}</p>` : ""}${b.ifThen ? `<p class="small ifthen" style="margin:6px 0 0"><b>Your plan:</b> ${esc(b.ifThen)}</p>` : ""}</div>
       <button class="btn sm ghost" id="bQuit">End block</button></div>
     <div class="btrack">${b.segments.map((x, i) => { const w = x.minutes / total * 100; acc += x.minutes; return `<span class="t-${x.type}${i < b.at || b.done.includes(i) ? " done" : ""}${i === b.at ? " cur" : ""}" style="width:${w}%" title="${esc(x.title)} · ${x.minutes} min"></span>`; }).join("")}</div>
     <div class="bnow"><div><div class="eyebrow">Now · ${SEG[seg.type]} · ${b.at + 1} of ${b.segments.length}</div><h2 style="margin:4px 0">${esc(seg.title)}</h2></div>
@@ -147,6 +153,7 @@ function renderRun(b) {
   if (b.running) tickBlock();
 }
 function actionLabel(a) {
+  if (a?.kind === "chat" && /^Teach-back:/i.test(a.prompt || "")) return "Go: teach it back";
   return { chat: "Go: open in tutor", quiz: "Go: start quiz", frq: "Go: AP free response", saved_quiz: "Go: start quiz", cards: "Go: review cards" }[a?.kind] || "";
 }
 function runAction(a) {
@@ -204,3 +211,25 @@ function chime() {
   } catch { /* no audio */ }
 }
 function studyBlockFor(course, focus = "") { Block.course = course; Block.focus = focus; Block.level = 0; location.hash = "block"; }
+
+/* Test calm kit: before a test. Writing about worries for 10 minutes before an exam raised anxious students'
+   scores (Ramirez & Beilock 2011), and reading nerves as fuel helped too (Jamieson 2010). Offered, never pushed;
+   what he writes is never saved or sent anywhere. */
+function calmKit(test) {
+  const d = $("#drawer");
+  d.innerHTML = `<header><div><div class="src">Before ${esc(test.course)} · ${esc(niceDate(test.date))}</div><h2 style="margin-top:4px">Test calm kit</h2></div><button class="btn sm" id="ckClose">Close</button></header>
+    <div class="body calm">
+      <div><b>How nervous are you about it?</b><div class="row" id="ckLevel" style="margin-top:8px">${["Not at all", "A little", "Some", "A lot", "Really nervous"].map((l, i) => `<button class="chip" data-n="${i + 1}">${l}</button>`).join("")}</div></div>
+      <div id="ckWrite" hidden><h3>Write it out (10 minutes)</h3><p class="muted small">Write honestly about what you're worried about with this test, and why. Spelling doesn't matter. Students who did this right before an exam did better, because the worry stopped taking up working memory. <b>This isn't saved anywhere</b> and is cleared when you close this.</p>
+        <textarea id="ckText" rows="9" placeholder="What I'm worried about is…"></textarea><div class="row"><span class="exclock" id="ckClock">10:00</span><button class="btn sm" id="ckStart">Start 10-minute timer</button></div></div>
+      <div class="card"><h3>Nerves are fuel</h3><p>A racing heart and sweaty hands before a test are your body getting ready: more blood and oxygen going to your brain. In studies, students told this before a test scored higher than students who tried to calm down. You don't need to feel calm to do well. Let the energy help you focus.</p></div>
+      <div class="card"><h3>Tonight</h3><p>Do a short review of retrieval only (quiz yourself, flashcards, your mistake log) and stop by your usual bedtime. Teens need 8 to 10 hours, and sleep after studying is when memory locks in. An all-nighter costs more than it gains.</p></div>
+      <div class="card"><h3>In the test</h3><p>Do a quick brain dump of key equations at the start. Skip and come back to anything taking more than 2 minutes. On free response, write the principle you're using first, then the math.</p></div>
+    </div>`;
+  d.hidden = false;
+  let t = 0;
+  const close = () => { clearInterval(t); d.hidden = true; d.innerHTML = ""; };
+  $("#ckClose").onclick = close;
+  $("#ckLevel").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; $("#ckLevel").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); $("#ckWrite").hidden = +b.dataset.n < 3; };
+  $("#ckStart").onclick = () => { clearInterval(t); const end = Date.now() + 600000; $("#ckText").focus(); t = setInterval(() => { const ms = end - Date.now(); if (!$("#ckClock")) return clearInterval(t); if (ms <= 0) { clearInterval(t); $("#ckClock").textContent = "Done"; chime(); return; } $("#ckClock").textContent = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`; }, 500); };
+}
