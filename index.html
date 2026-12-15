@@ -15,8 +15,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://rustljezlakdklfwevca.supabase.co; manifest-src 'self'; worker-src 'self'">
 <title>Docket</title>
 <link rel="stylesheet" href="vendor/katex.min.css">
-<link rel="stylesheet" href="styles.css?v=mx961hdt">
-<link rel="stylesheet" href="phone.css?v=mx961hdt">
+<link rel="stylesheet" href="styles.css?v=mxp2xyea">
+<link rel="stylesheet" href="phone.css?v=mxp2xyea">
 </head>
 <body>
 <div class="app">
@@ -27,10 +27,12 @@
     </div>
     <nav id="nav">
       <a href="#agenda" data-v="agenda">Agenda <span class="count" id="todayCount" hidden></span></a>
+      <a href="#agent" data-v="agent" class="pc-only">Browser agent</a>
       <div class="navlabel">Brain Tutor</div>
       <a href="#chat" data-v="chat">Tutor</a>
       <a href="#quiz" data-v="quiz">Quiz</a>
       <a href="#cards" data-v="cards">Flashcards <span class="count" id="dueCount" hidden></span></a>
+      <a href="#block" data-v="block">Study block</a>
       <a href="#plan" data-v="plan">Study plan</a>
       <a href="#notes" data-v="notes">Notes</a>
       <a href="#profile" data-v="profile">How I learn</a>
@@ -62,6 +64,34 @@
       </div>
     </section>
 
+    <!-- BROWSER AGENT (PC only): src/renderer/agent.js + src/main/agent.js -->
+    <section class="view pc-only" data-v="agent" hidden>
+      <div class="agentwrap">
+        <div class="abrowser">
+          <form class="abar" id="aBar">
+            <button type="button" class="ibtn" id="aBack" aria-label="Back" title="Back">‹</button>
+            <button type="button" class="ibtn" id="aFwd" aria-label="Forward" title="Forward">›</button>
+            <button type="button" class="ibtn" id="aReload" aria-label="Reload" title="Reload">↻</button>
+            <button type="button" class="ibtn" id="aHome" aria-label="Home" title="Home">⌂</button>
+            <input type="text" id="aUrl" spellcheck="false" autocomplete="off" placeholder="Search or type a web address">
+          </form>
+          <div class="apane" id="aPane"><span class="muted small">Opening the browser…</span></div>
+          <div class="atitle small muted" id="aTitle"></div>
+        </div>
+        <div class="achat">
+          <div class="ahead"><div><b>Browser agent</b><div class="small muted" id="aModel"></div></div><button class="btn sm" id="aNew" title="Clear this conversation">New</button></div>
+          <div class="msgs" id="aMsgs"><div class="inner" id="aInner"></div></div>
+          <form class="composer" id="aComposer">
+            <div class="inner">
+              <textarea id="aBox" rows="1" placeholder="Tell it what to do on the web…"></textarea>
+              <button class="btn primary" id="aSend" type="submit">Go</button>
+              <button class="btn" id="aStop" type="button" hidden>Stop</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <!-- TUTOR CHAT -->
     <section class="view" data-v="chat" hidden>
       <div class="chatwrap">
@@ -72,8 +102,12 @@
         <div class="chatmain">
           <div class="msgs" id="msgs"><div class="inner" id="msgInner"></div></div>
           <form class="composer" id="composer">
+            <div id="pics" class="pics" hidden></div>
             <div class="inner">
-              <textarea id="box" rows="1" placeholder="Ask about your classes, or say “quiz me on …”"></textarea>
+              <button class="btn" id="addPic" type="button" title="Add a picture (or paste / drop one)" aria-label="Add a picture">+ Picture</button>
+              <input type="file" id="picFile" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+              <button class="btn mode" id="mode" type="button">Guide me</button>
+              <div id="box" data-placeholder="Ask about your classes, or type math (Ctrl+/ for shortcuts)" aria-label="Message"></div>
               <button class="btn primary" id="send" type="submit">Send</button>
               <button class="btn" id="stop" type="button" hidden>Stop</button>
             </div>
@@ -90,6 +124,11 @@
     <section class="view" data-v="cards" hidden>
       <div class="head"><div><div class="eyebrow">Spaced repetition</div><h2>Flashcards</h2><p class="muted">Cards come back right before you would forget them (SM-2 scheduling).</p></div></div>
       <div id="cardArea"></div>
+    </section>
+
+    <section class="view" data-v="block" hidden>
+      <div class="head"><div><div class="eyebrow">One session, built for you</div><h2>Study block</h2><p class="muted">Pick the class, how well you know it and how much time you have. The tutor designs the session from your notes, quiz results and agenda, then a timer walks you through it.</p></div></div>
+      <div id="blockArea"></div>
     </section>
 
     <section class="view" data-v="plan" hidden>
@@ -150,7 +189,7 @@
       </div>
       <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
         <h3>Vault</h3>
-        <p class="muted small" style="margin:0">Docket reads the agenda from each class's week notes (<code>02 Areas/School/&lt;class&gt;/Weeks</code>) and <code>What's Due.md</code>. The only thing it writes to your vault is your learner profile (<code>Cortex/Brain Tutor/</code>).</p>
+        <p class="muted small" style="margin:0">Docket reads the agenda from each class's week notes (<code>02 Areas/School/&lt;class&gt;/Weeks</code>) and <code>What's Due.md</code>. It writes your learner profile (<code>Cortex/Brain Tutor/</code>), and the Browser agent writes its log and any notes you ask it to save (<code>Cortex/Docket Agent/</code>).</p>
         <div class="row"><code id="setVault" class="pathbox"></code><button class="btn sm" id="pickVault">Change…</button></div>
       </div>
       <div class="panel" style="display:flex;flex-direction:column;gap:12px">
@@ -164,6 +203,23 @@
         <div class="row"><span id="setSync" style="flex:1">…</span><button class="btn sm" id="syncNow">Sync now</button><button class="btn sm primary" id="pairPhone">Pair a phone</button></div>
         <div id="pairBox" class="pairbox" hidden></div>
         <div id="phoneList" class="small"></div>
+      </div>
+      <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Browser agent</h3>
+        <p class="muted small" style="margin:0">The Browser agent tab runs on a free AI model, not your Claude plan. Pick a service, paste its free API key (kept encrypted on this PC with Windows DPAPI) and save. It can open any site, click and type in it, read and search your Cortex notes, and write notes and a daily log under <code>Cortex/Docket Agent/</code>.</p>
+        <label class="f">AI service<select id="agProvider"></select></label>
+        <p class="muted small" style="margin:0" id="agHint"></p>
+        <label class="f" id="agBaseRow" hidden>Server address<input type="text" id="agBase" spellcheck="false" placeholder="http://localhost:1234/v1"></label>
+        <div id="agKeyRow" style="display:flex;flex-direction:column;gap:6px">
+          <label class="f">API key<input type="password" id="agKey" autocomplete="off" spellcheck="false" placeholder="Paste a new key to save it"></label>
+          <div class="row small"><span id="agKeyState" style="flex:1"></span><button class="btn sm" id="agKeyDel" hidden>Remove key</button></div>
+          <span class="small" id="agKeyLink"></span>
+        </div>
+        <label class="f">Model<input type="text" id="agModel" list="agModels" spellcheck="false" autocomplete="off"><datalist id="agModels"></datalist></label>
+        <div class="row"><button class="btn sm" id="agLoad">Load models</button><button class="btn sm primary" id="agSave">Save</button></div>
+        <label class="f">Agent instructions<textarea id="agInstr" rows="16" spellcheck="false"></textarea></label>
+        <p class="muted small" style="margin:0">Everything the agent is told, for every task. Saved in Cortex as <a class="wl" data-note="Cortex/Docket Agent/Instructions.md">Docket Agent / Instructions</a>, so you can edit it there too.</p>
+        <div class="row"><button class="btn sm" id="agInstrReset">Reset to default</button><button class="btn sm primary" id="agInstrSave">Save instructions</button></div>
       </div>
       <div class="panel pc-only" style="display:flex;flex-direction:column;gap:12px">
         <h3>Claude</h3>
@@ -190,10 +246,14 @@
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/katex.min.js"></script>
-<script src="cloud.js?v=mx961hdt"></script>
-<script src="core.js?v=mx961hdt"></script>
-<script src="agenda.js?v=mx961hdt"></script>
-<script src="tutor.js?v=mx961hdt"></script>
-<script src="app.js?v=mx961hdt"></script>
+<script src="vendor/mathlive/mathlive.min.js"></script>
+<script src="cloud.js?v=mxp2xyea"></script>
+<script src="core.js?v=mxp2xyea"></script>
+<script src="animate.js?v=mxp2xyea"></script>
+<script src="mathbox.js?v=mxp2xyea"></script>
+<script src="agenda.js?v=mxp2xyea"></script>
+<script src="tutor.js?v=mxp2xyea"></script>
+<script src="blocks.js?v=mxp2xyea"></script>
+<script src="app.js?v=mxp2xyea"></script>
 </body>
 </html>

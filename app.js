@@ -1,14 +1,15 @@
 "use strict";
 /* Routing, settings and startup. */
-const VIEWS = ["agenda", "chat", "quiz", "cards", "plan", "notes", "profile", "settings"];
-const RENDER = { agenda: renderAgenda, chat: renderChat, quiz: renderQuiz, cards: renderCards, notes: renderNotes, profile: renderProfile, settings: renderSettings };
+const VIEWS = ["agenda", "agent", "chat", "quiz", "cards", "block", "plan", "notes", "profile", "settings"];
+const RENDER = { agenda: renderAgenda, agent: typeof renderAgent === "function" ? renderAgent : null, chat: renderChat, quiz: renderQuiz, cards: renderCards, block: renderBlock, notes: renderNotes, profile: renderProfile, settings: renderSettings };
 const currentView = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "agenda";
 function route() {
   const v = currentView();
   document.querySelectorAll("main > section.view").forEach(s => s.hidden = s.dataset.v !== v);
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
+  if (typeof agentShown === "function") agentShown(v === "agent");
   RENDER[v]?.();
-  if (v !== "chat") $("#main").scrollTop = 0;
+  if (v !== "chat" && v !== "agent") $("#main").scrollTop = 0;
 }
 window.addEventListener("hashchange", route);
 
@@ -18,7 +19,7 @@ async function renderSettings() {
   $("#setClaude").textContent = c.claude || "Claude Code not found";
   $("#setData").textContent = c.dataFile;
   await refreshFiles();
-  if (!PHONE) { paintSync(); listPhones(); }
+  if (!PHONE) { paintSync(); listPhones(); if (typeof renderAgentSettings === "function") renderAgentSettings(); }
 }
 function filesLine() {
   if (Files.state === "indexing") return `Preparing files for the tutor: ${Files.done} of ${Files.total} done${Files.current ? ` · ${Files.current.split("/").pop()}` : ""}`;

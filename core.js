@@ -24,12 +24,25 @@ function clearBanner(key) { const el = $("#banners").querySelector(`[data-k="${k
 /* ---------------- markdown with math and wiki links ---------------- */
 marked.setOptions({ gfm: true, breaks: false });
 DOMPurify.addHook("afterSanitizeAttributes", node => { if (node.tagName === "A" && /^https?:/i.test(node.getAttribute("href") || "")) { node.setAttribute("target", "_blank"); node.setAttribute("rel", "noopener"); } });
+// KaTeX with Docket's macros: \hl{...} and \hlb{...} highlight a term (the part that changed in a step).
+// The sentinel colors are swapped for classes so the highlight follows the light/dark theme.
+const TEX_MACROS = { "\\hl": "\\textcolor{##c0ffe1}{#1}", "\\hlb": "\\textcolor{##c0ffe2}{#1}", "\\hlg": "\\textcolor{##c0ffe3}{#1}" };
+function texHTML(t, display = false) {
+  try {
+    return katex.renderToString(t, { displayMode: display, output: "mathml", throwOnError: false, macros: { ...TEX_MACROS } })
+      .replace(/mathcolor="#c0ffe1"/gi, 'class="hl"').replace(/mathcolor="#c0ffe2"/gi, 'class="hl hlb"').replace(/mathcolor="#c0ffe3"/gi, 'class="hl hlg"');
+  } catch { return esc(t); }
+}
 function md(src) {
   const keep = [];
   // Placeholders use private-use characters: marked turns NUL into U+FFFD, which broke the swap back
   // and left only the index (math showed up as "0", "1"...).
   const hold = html => `\uE000${keep.push(html) - 1}\uE001`;
   let s = String(src ?? "").replace(/<learned>[\s\S]*?(<\/learned>|$)/gi, ""); // the tutor's private notes (see send() in tutor.js)
+  // Animations (```anim scenes) and step-by-step equations (```steps), brought to life by animate.js.
+  s = s.replace(/```anim[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(Anim.scene(code)));
+  s = s.replace(/```steps[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(Anim.steps(code) || DOMPurify.sanitize(marked.parse(m))));
+  s = s.replace(/```(anim|steps)[^\n]*\n(?![\s\S]*```)[\s\S]*$/i, (_, k) => hold(`<div class="drawing">${/anim/i.test(k) ? "Building an animation…" : "Writing out the steps…"}</div>`));
   // Diagrams: ```svg fences (and bare <svg> blocks) render as pictures. Unfinished ones while streaming show a note.
   s = s.replace(/```svg[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(svgFigure(code) || DOMPurify.sanitize(marked.parse(m))));
   s = s.replace(/```svg[^\n]*\n(?![\s\S]*```)[\s\S]*$/i, () => hold('<div class="drawing">Drawing a diagram…</div>'));
@@ -38,7 +51,7 @@ function md(src) {
   // Textbook and slide pages: the file index keeps page images; show them in the chat.
   s = s.replace(/!\[([^\]\n]*)\]\(<?([A-Za-z]:[\\/][^)>\n]+?\.jpe?g)>?\)/gi, (_, cap, p) => hold(pageFigure(p, cap)));
   s = s.replace(/\[page image: ([A-Za-z]:[\\/][^\]\n]+?\.jpe?g)\]/gi, (_, p) => hold(pageFigure(p, "")));
-  const tex = (t, display) => { try { return katex.renderToString(t, { displayMode: display, output: "mathml", throwOnError: false }); } catch { return esc(t); } };
+  const tex = texHTML;
   s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => hold(tex(t, true)));
   s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => hold(tex(t, true)));
   s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => hold(tex(t, false)));
@@ -155,7 +168,7 @@ const Notes = {
 
 /* ---------------- text copies of vault files (PDFs, slides, Word) ---------------- */
 const SEP = "\\";
-const Files = { dir: "", state: "idle", done: 0, total: 0, current: "", count: 0, scanned: 0, failed: 0 };
+const Files = { dir: "", pagesDir: "", state: "idle", done: 0, total: 0, current: "", count: 0, scanned: 0, failed: 0 };
 
 /* ---------------- save file on this PC ---------------- */
 const Store = {

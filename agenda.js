@@ -88,7 +88,7 @@ function renderDay() {
       <div class="row"><button class="btn sm" id="dPrev" aria-label="Previous day">‹</button><button class="btn sm" id="dNext" aria-label="Next day">›</button></div></div>
     ${checkable.length ? `<div><div class="row" style="justify-content:space-between"><span class="small muted">${doneN} of ${checkable.length} done</span>${doneN < checkable.length ? `<button class="btn ghost sm" id="dAll">Check all</button>` : ""}</div><div class="progress" style="margin-top:6px"><span style="width:${Math.round(doneN / checkable.length * 100)}%"></span></div></div>` : ""}
     ${order.length ? order.map(c => { const w = week(c); return `<div class="course" style="--cc:${courseColor(c)}">
-      <div class="ch"><b>${esc(c)}</b><span class="links">${live(c) ? `<span class="live" title="This day comes straight from the class's Canvas page, which changed after the week note was written (or there's no week note yet).">From Canvas · updated ${esc(ago(live(c).fromCanvas))}</span>` : ""}${w?.source ? `<a data-note="${esc(w.source)}" class="wlink">Week note</a>` : ""}${w?.canvas ? `<a href="${esc(w.canvas)}" target="_blank" rel="noopener">Canvas page</a>` : ""}</span></div>
+      <div class="ch"><b>${esc(c)}</b><span class="links">${live(c) ? `<span class="live" title="This day comes straight from the class's Canvas page, which changed after the week note was written (or there's no week note yet).">From Canvas · updated ${esc(ago(live(c).fromCanvas))}</span>` : ""}${AI.ok && groups.get(c).some(i => i.kind !== "off" && i.kind !== "mine") ? `${date >= todayISO() ? `<button class="lnk" data-cact="preview" data-course="${esc(c)}" title="Pretest: try a few questions on this before class. Guessing first helps you learn it.">Preview</button>` : ""}${date <= todayISO() ? `<button class="lnk" data-cact="recap" data-course="${esc(c)}" title="Recall today's class from memory, then fill the gaps">Recap</button>` : ""}<button class="lnk" data-cact="block" data-course="${esc(c)}" title="Design a timed study session for this class">Study block</button>` : ""}${w?.source ? `<a data-note="${esc(w.source)}" class="wlink">Week note</a>` : ""}${w?.canvas ? `<a href="${esc(w.canvas)}" target="_blank" rel="noopener">Canvas page</a>` : ""}</span></div>
       ${groups.get(c).map(todoRow).join("")}</div>`; }).join("")
       : `<p class="empty" style="padding:20px 0">Nothing listed for this day.</p>`}
     <form class="addtodo" id="addTodo"><input type="text" id="todoText" placeholder="Add your own to-do for this day" aria-label="New to-do">
@@ -100,7 +100,7 @@ function todoRow(i) {
   if (i.kind === "off") return `<div class="todo resource"><span class="dot">–</span><div class="t"><span class="tag off">No school</span>${mdInline(i.text)}</div></div>`;
   const done = isDone(i.id);
   const acts = [];
-  if (i.kind === "test") acts.push(`<button data-act="plan">Study plan</button>`, `<button data-act="quiz">Quiz me</button>`);
+  if (i.kind === "test") acts.push(`<button data-act="block">Study block</button>`, `<button data-act="plan">Study plan</button>`, `<button data-act="quiz">Quiz me</button>`);
   if (i.kind !== "mine") acts.push(`<button data-act="ask">Ask tutor</button>`);
   if (i.url) acts.push(`<button data-act="open">Open in Canvas</button>`);
   if (i.kind === "mine") acts.push(`<button data-act="del">Delete</button>`);
@@ -136,12 +136,21 @@ $("#day").addEventListener("click", e => {
   if (e.target.closest("#dNext")) return selectDay(addDays(Agenda.sel, 1));
   if (e.target.closest("#dAll")) { const done = { ...agState().done }; for (const i of itemsOn(Agenda.sel)) if (CHECKABLE.has(i.kind)) done[i.id] = done[i.id] || todayISO(); return saveAg({ done }); }
   const wl = e.target.closest("a.wlink"); if (wl) { e.preventDefault(); return openNote(wl.dataset.note); }
+  const ca = e.target.closest("[data-cact]");
+  if (ca) {
+    const c = ca.dataset.course, its = itemsOn(Agenda.sel).filter(i => i.course === c && i.kind !== "off");
+    const list = its.map(i => `- ${KIND_LABEL[i.kind] && i.kind !== "mine" ? KIND_LABEL[i.kind] + ": " : ""}${stripMd(i.text)}`).join("\n"), when = niceDate(Agenda.sel);
+    if (ca.dataset.cact === "block") return studyBlockFor(c);
+    if (ca.dataset.cact === "preview") return askInChat(`Preview for ${c} on ${when}. The agenda says:\n${list}\n\nBefore I learn this, pretest me: figure out the topic from my notes and the agenda, then ask me 3 short questions on it, one at a time, and let me guess even if I don't know yet. Don't teach until I've tried each one. After the third, give me a 2-minute preview of the big idea, with a picture or animation if it helps, and tell me what to listen for in class.`);
+    if (ca.dataset.cact === "recap") return askInChat(`Recap of ${c} on ${when}. The agenda says:\n${list}\n\nQuiz me from memory on what this class covered: one question at a time, starting with "what were the main ideas?". After each answer, tell me what I got right and fill in what I missed. End with the one thing I should review tonight.`);
+  }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const i = findItem(b.closest(".todo").dataset.id); if (!i) return;
   const text = stripMd(i.text), when = niceDate(i.date);
   if (b.dataset.act === "open") return docket.openExternal(i.url);
   if (b.dataset.act === "del") { const st = agState(); const done = { ...st.done }; delete done[i.id]; return saveAg({ custom: st.custom.filter(c => c.id !== i.id), done }); }
   if (b.dataset.act === "ask") return askInChat(`From my ${i.course} agenda for ${when}: "${text}".${i.source ? ` (Week note: [[${i.source.replace(/\.md$/, "")}]])` : ""}\nHelp me understand what this is and how to get it done. Use my notes.`);
+  if (b.dataset.act === "block") return studyBlockFor(i.course, text.slice(0, 80));
   if (b.dataset.act === "quiz") { Quiz.topic = i.course; Quiz.data = null; location.hash = "quiz"; return; }
   if (b.dataset.act === "plan") { $("#pGoal").value = `${i.course}: ${text}`; $("#pDate").value = i.date; location.hash = "plan"; $("#pGoal").focus(); }
 });
@@ -162,15 +171,18 @@ document.addEventListener("keydown", e => {
   if (e.key.toLowerCase() === "t") selectDay(todayISO());
 });
 
-/* A short digest of the coming days, given to the tutor. */
-function agendaDigest(days = 10) {
+/* A short digest of the coming days, given to the tutor. withPast: also from last week's Monday to
+   yesterday, so homework given earlier in the week ("Problems 1-12" on Monday) is still there. */
+function agendaDigest(days = 10, withPast = false) {
   const t = todayISO(), lines = [];
-  for (let k = 0; k <= days; k++) {
+  const dow = (new Date(t + "T12:00:00").getDay() + 6) % 7; // Monday = 0
+  const start = withPast ? -(dow + 7) : 0;
+  for (let k = start; k <= days; k++) {
     const d = addDays(t, k);
     const its = itemsOn(d, { all: true }).filter(i => i.kind !== "resource");
     if (!its.length) continue;
-    lines.push(`${niceDate(d, { weekday: "short", month: "short", day: "numeric" })}:`);
+    lines.push(`${niceDate(d, { weekday: "short", month: "short", day: "numeric" })}${k < 0 ? " (past)" : k === 0 ? " (today)" : ""}:`);
     for (const i of its) lines.push(`  - ${i.course || "Personal"}: ${i.kind === "off" ? "No school" : (KIND_LABEL[i.kind] && i.kind !== "mine" ? KIND_LABEL[i.kind] + ": " : "") + stripMd(i.text)}${isDone(i.id) ? " (done)" : ""}`);
   }
-  return lines.join("\n").slice(0, 8000);
+  return lines.join("\n").slice(0, withPast ? 14000 : 8000);
 }
