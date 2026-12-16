@@ -4,6 +4,9 @@
 const Agenda = { data: { courses: [], items: [], weeks: [] }, month: null, sel: null };
 const CHECKABLE = new Set(["test", "due", "homework", "class", "mine"]);
 const KIND_LABEL = { test: "Test", due: "Due", homework: "Homework", mine: "Mine", off: "No school" };
+// The agenda shows only assignments: homework, things due, tests and quizzes, and Micah's own to-dos. Class
+// notes, slides and other links stay in the data (the tutor and study blocks use them) but aren't shown.
+const SHOWN = new Set(["test", "due", "homework", "mine"]);
 const KIND_RANK = { test: 0, due: 1, homework: 2, mine: 3, class: 4, off: 5, resource: 6 };
 
 const agState = () => Store.get("agenda") || { kind: "agenda", done: {}, custom: [], hidden: [] };
@@ -13,10 +16,10 @@ function courseColor(course) {
   const i = Agenda.data.courses.indexOf(course);
   return i < 0 ? "var(--muted)" : `var(--c${i % 8})`;
 }
-function itemsOn(date, { all = false } = {}) {
+function itemsOn(date, { all = false, every = false } = {}) {
   const st = agState(), hidden = new Set(st.hidden || []);
   const custom = (st.custom || []).filter(c => c.date === date).map(c => ({ ...c, kind: "mine", sub: [] }));
-  return [...Agenda.data.items.filter(i => i.date === date), ...custom].filter(i => all || !hidden.has(i.course || "Personal"));
+  return [...Agenda.data.items.filter(i => i.date === date), ...custom].filter(i => (all || !hidden.has(i.course || "Personal")) && (every || SHOWN.has(i.kind)));
 }
 function countOpen(date) { return itemsOn(date).filter(i => CHECKABLE.has(i.kind) && !isDone(i.id)).length; }
 
@@ -90,7 +93,7 @@ function renderDay() {
     ${order.length ? order.map(c => { const w = week(c); return `<div class="course" style="--cc:${courseColor(c)}">
       <div class="ch"><b>${esc(c)}</b><span class="links">${live(c) ? `<span class="live" title="This day comes straight from the class's Canvas page, which changed after the week note was written (or there's no week note yet).">From Canvas · updated ${esc(ago(live(c).fromCanvas))}</span>` : ""}${AI.ok && groups.get(c).some(i => i.kind !== "off" && i.kind !== "mine") ? `${date >= todayISO() ? `<button class="lnk" data-cact="preview" data-course="${esc(c)}" title="Pretest: try a few questions on this before class. Guessing first helps you learn it.">Preview</button>` : ""}${date <= todayISO() ? `<button class="lnk" data-cact="recap" data-course="${esc(c)}" title="Recall today's class from memory, then fill the gaps">Recap</button>` : ""}<button class="lnk" data-cact="block" data-course="${esc(c)}" title="Design a timed study session for this class">Study block</button>` : ""}${w?.source ? `<a data-note="${esc(w.source)}" class="wlink">Week note</a>` : ""}${w?.canvas ? `<a href="${esc(w.canvas)}" target="_blank" rel="noopener">Canvas page</a>` : ""}</span></div>
       ${groups.get(c).map(todoRow).join("")}</div>`; }).join("")
-      : `<p class="empty" style="padding:20px 0">Nothing listed for this day.</p>`}
+      : `<p class="empty" style="padding:20px 0">No assignments for this day.</p>`}
     <form class="addtodo" id="addTodo"><input type="text" id="todoText" placeholder="Add your own to-do for this day" aria-label="New to-do">
       <select id="todoCourse" aria-label="Class"><option value="">Personal</option>${allCourses.map(c => `<option>${esc(c)}</option>`).join("")}</select>
       <button class="btn primary sm" type="submit">Add</button></form>`;
@@ -139,7 +142,7 @@ $("#day").addEventListener("click", e => {
   const wl = e.target.closest("a.wlink"); if (wl) { e.preventDefault(); return openNote(wl.dataset.note); }
   const ca = e.target.closest("[data-cact]");
   if (ca) {
-    const c = ca.dataset.course, its = itemsOn(Agenda.sel).filter(i => i.course === c && i.kind !== "off");
+    const c = ca.dataset.course, its = itemsOn(Agenda.sel, { every: true }).filter(i => i.course === c && i.kind !== "off");
     const list = its.map(i => `- ${KIND_LABEL[i.kind] && i.kind !== "mine" ? KIND_LABEL[i.kind] + ": " : ""}${stripMd(i.text)}`).join("\n"), when = niceDate(Agenda.sel);
     if (ca.dataset.cact === "block") return studyBlockFor(c);
     if (ca.dataset.cact === "preview") return askInChat(`Preview for ${c} on ${when}. The agenda says:\n${list}\n\nBefore I learn this, pretest me: figure out the topic from my notes and the agenda, then ask me 3 short questions on it, one at a time, and let me guess even if I don't know yet. Don't teach until I've tried each one. After the third, give me a 2-minute preview of the big idea, with a picture or animation if it helps, and tell me what to listen for in class.`);
