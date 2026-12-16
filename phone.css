@@ -36,3 +36,5 @@ body.phone .composer, body.phone #composer { padding-bottom: 8px; }
 /* Add-a-to-do row: the text box gets its own full-width line, class picker and Add button below it. */
 body.phone .addtodo { grid-template-columns: minmax(0, 1fr) auto; }
 body.phone .addtodo #todoText { grid-column: 1 / -1; }
+/* Send to PC: always in the bottom bar, next to the tabs */
+body.phone .sendpc { flex: none; padding: 9px 12px; font-size: .9rem; white-space: nowrap; }

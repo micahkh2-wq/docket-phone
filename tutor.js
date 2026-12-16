@@ -189,6 +189,38 @@ else {
   comp.addEventListener("dragleave", () => comp.classList.remove("drop"));
   comp.addEventListener("drop", e => { comp.classList.remove("drop"); if (e.dataTransfer.files.length) { e.preventDefault(); addPics(e.dataTransfer.files); } });
 }
+/* "From your phone": pictures sent with the phone app's Send to PC button. Click one to add it to the
+   message; it then leaves the tray. */
+const PhonePics = { list: [] };
+function paintPhonePics() {
+  const el = $("#phonePics"); if (!el) return;
+  const n = PhonePics.list.length;
+  el.hidden = !n;
+  const c = $("#phoneCount"); if (c) { c.hidden = !n; c.textContent = n; }
+  if (!n) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="phead"><b>From your phone</b><span class="muted small">Click a picture to add it to your message</span><span style="flex:1"></span>${n > 1 ? `<button type="button" class="btn sm" data-pall>Add all</button>` : ""}<button type="button" class="btn sm" data-pclear>Clear</button></div>
+    <div class="pthumbs">${PhonePics.list.map((p, i) => `<button type="button" class="pthumb" data-pi="${i}" title="Sent ${esc(new Date(p.time).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }))}"><img src="${picUrl(p.name)}" alt="Picture from your phone"></button>`).join("")}</div>`;
+}
+async function usePhone(items) {
+  const room = 5 - Pics.list.length;
+  if (room <= 0) return toast("Up to 5 pictures per message.");
+  items = items.slice(0, room);
+  for (const p of items) Pics.list.push({ name: p.name, path: p.path });
+  paintPics();
+  PhonePics.list = await docket.phonePhotosUsed(items.map(p => p.name)); paintPhonePics();
+  box.focus();
+}
+if (!PHONE && docket.phonePhotos) {
+  docket.phonePhotos().then(l => { PhonePics.list = l || []; paintPhonePics(); });
+  docket.onPhonePhotos((l, added) => { PhonePics.list = l || []; paintPhonePics(); toast(added > 1 ? `${added} pictures from your phone. They're in Tutor.` : "New picture from your phone. It's in Tutor."); });
+  docket.onPhoneOpen(() => { location.hash = "chat"; });
+  $("#phonePics").addEventListener("click", async e => {
+    const t = e.target.closest("[data-pi],[data-pall],[data-pclear]"); if (!t) return;
+    if (t.dataset.pi != null) return usePhone([PhonePics.list[+t.dataset.pi]]);
+    if (t.hasAttribute("data-pall")) return usePhone([...PhonePics.list]);
+    PhonePics.list = await docket.phonePhotosUsed(PhonePics.list.map(p => p.name)); paintPhonePics();
+  });
+}
 const picsHtml = pics => pics?.length ? `<div class="msgpics">${pics.map(p => `<img src="${picUrl(p.name)}" alt="Picture you sent">`).join("")}</div>` : "";
 // Plain text with $...$ / $$...$$ math → safe HTML (his own messages and quiz answers).
 function mathText(s) {

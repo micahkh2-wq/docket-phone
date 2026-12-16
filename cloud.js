@@ -233,5 +233,52 @@ document.body.classList.add("phone");
     };
   });
 
+  /* ---------- Send to PC ----------
+     Pictures (from the camera roll, e.g. ones the Meta glasses saved there) go to the docket-photos cloud
+     function; Docket on the PC picks them up within seconds while it's open and shows them in Tutor. They're
+     shrunk to at most 2000 px on the long side first (still sharp enough for handwriting) and deleted from
+     the cloud once the PC has them. No API key needed, only pairing. */
+  const PHOTOS = API.replace(/\/docket$/, "/docket-photos");
+  async function shrink(file) {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch { const img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); src = img; }
+    const w = src.width, h = src.height, k = Math.min(1, 2000 / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+    const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+    return String(url).split(",")[1];
+  }
+  async function sendPhoto(file) {
+    const data = await shrink(file);
+    for (let tries = 0; ; tries++) {
+      try {
+        const r = await fetch(PHOTOS, { method: "POST", headers: { "content-type": "application/json", "x-docket-key": key }, body: JSON.stringify({ action: "photo_put", mime: "image/jpeg", data }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) { unpaired(); throw new Error("not paired"); }
+        if (!r.ok) throw Object.assign(new Error(j.error || `The cloud answered ${r.status}`), { final: r.status < 500 });
+        return;
+      } catch (e) { if (e.final || tries >= 2) throw e; await new Promise(res => setTimeout(res, 1500 * (tries + 1))); }
+    }
+  }
+  ready.then(() => {
+    const btn = $("#sendPC"), input = $("#sendFile"); if (!btn || !input) return;
+    btn.onclick = () => input.click();
+    input.onchange = async () => {
+      const files = [...input.files].slice(0, 10); input.value = "";
+      if (!files.length) return;
+      if (input.files?.length > 10) toast("Sending the first 10.");
+      btn.disabled = true; let sent = 0;
+      try {
+        for (const f of files) { btn.textContent = `Sending ${sent + 1} of ${files.length}…`; await sendPhoto(f); sent++; }
+        toast(sent > 1 ? `${sent} pictures sent. They'll show in Docket on your PC.` : "Sent. It'll show in Docket on your PC.");
+      } catch (e) {
+        toast(`${sent ? `${sent} sent, then: ` : "Couldn't send: "}${navigator.onLine ? e.message : "no signal"}`);
+      }
+      btn.disabled = false; btn.textContent = "📷 Send to PC";
+    };
+  });
+
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

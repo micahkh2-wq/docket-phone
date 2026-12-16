@@ -15,8 +15,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://rustljezlakdklfwevca.supabase.co; manifest-src 'self'; worker-src 'self'">
 <title>Docket</title>
 <link rel="stylesheet" href="vendor/katex.min.css">
-<link rel="stylesheet" href="styles.css?v=mxpb1771">
-<link rel="stylesheet" href="phone.css?v=mxpb1771">
+<link rel="stylesheet" href="styles.css?v=mxpk8h47">
+<link rel="stylesheet" href="phone.css?v=mxpk8h47">
 </head>
 <body>
 <div class="app">
@@ -29,7 +29,7 @@
       <a href="#agenda" data-v="agenda">Agenda <span class="count" id="todayCount" hidden></span></a>
       <a href="#agent" data-v="agent" class="pc-only">Browser agent</a>
       <div class="navlabel">Brain Tutor</div>
-      <a href="#chat" data-v="chat">Tutor</a>
+      <a href="#chat" data-v="chat">Tutor <span class="count" id="phoneCount" hidden></span></a>
       <a href="#quiz" data-v="quiz">Quiz</a>
       <a href="#cards" data-v="cards">Flashcards <span class="count" id="dueCount" hidden></span></a>
       <a href="#block" data-v="block">Study block</a>
@@ -39,6 +39,8 @@
       <a href="#" id="openCortex" class="settings-link pc-only" title="Open your vault in Cortex">Open Cortex <span aria-hidden="true">↗</span></a>
       <a href="#settings" data-v="settings">Settings</a>
     </nav>
+    <button class="btn primary sendpc phone-only" id="sendPC" type="button" aria-label="Send pictures to Docket on your PC">📷 Send to PC</button>
+    <input type="file" id="sendFile" accept="image/*" multiple hidden>
     <div class="foot" id="foot">Loading your vault…</div>
   </aside>
   <main id="main">
@@ -102,6 +104,7 @@
         <div class="chatmain">
           <div class="msgs" id="msgs"><div class="inner" id="msgInner"></div></div>
           <form class="composer" id="composer">
+            <div id="phonePics" class="phonepics pc-only" hidden></div>
             <div id="pics" class="pics" hidden></div>
             <div class="inner">
               <button class="btn" id="addPic" type="button" title="Add a picture (or paste / drop one)" aria-label="Add a picture">+ Picture</button>
@@ -248,13 +251,13 @@
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/katex.min.js"></script>
 <script src="vendor/mathlive/mathlive.min.js"></script>
-<script src="cloud.js?v=mxpb1771"></script>
-<script src="core.js?v=mxpb1771"></script>
-<script src="animate.js?v=mxpb1771"></script>
-<script src="mathbox.js?v=mxpb1771"></script>
-<script src="agenda.js?v=mxpb1771"></script>
-<script src="tutor.js?v=mxpb1771"></script>
-<script src="blocks.js?v=mxpb1771"></script>
-<script src="app.js?v=mxpb1771"></script>
+<script src="cloud.js?v=mxpk8h47"></script>
+<script src="core.js?v=mxpk8h47"></script>
+<script src="animate.js?v=mxpk8h47"></script>
+<script src="mathbox.js?v=mxpk8h47"></script>
+<script src="agenda.js?v=mxpk8h47"></script>
+<script src="tutor.js?v=mxpk8h47"></script>
+<script src="blocks.js?v=mxpk8h47"></script>
+<script src="app.js?v=mxpk8h47"></script>
 </body>
 </html>
