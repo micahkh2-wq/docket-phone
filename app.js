@@ -1,12 +1,18 @@
 "use strict";
 /* Routing, settings and startup. */
-const VIEWS = ["agenda", "agent", "chat", "quiz", "cards", "block", "plan", "notes", "profile", "settings"];
-const RENDER = { agenda: renderAgenda, agent: typeof renderAgent === "function" ? renderAgent : null, chat: renderChat, quiz: renderQuiz, cards: renderCards, block: renderBlock, notes: renderNotes, profile: renderProfile, settings: renderSettings };
-const currentView = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "agenda";
+const VIEWS = ["agenda", "agent", "chat", "quiz", "cards", "block", "ladders", "plan", "notes", "profile", "settings"];
+const RENDER = { agenda: renderAgenda, agent: typeof renderAgent === "function" ? renderAgent : null, chat: renderChat, quiz: renderQuiz, cards: renderCards, block: renderBlock, ladders: renderLadders, notes: renderNotes, profile: renderProfile, settings: renderSettings };
+const currentView = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : tabCourse() ? "chat" : "agenda";
 function route() {
   const v = currentView();
+  if (typeof HOSTED !== "undefined" && HOSTED.includes(v)) return Act.open(v); // those screens open inside the tutor chat now
+  if (v === "chat") { // a class tab (Physics, Calc) or the plain Tutor tab: each remembers its own open chat
+    const course = tabCourse(); Act.lastTab = location.hash || "#chat";
+    if (course !== Chat.course) { Chat.lastByTab[Chat.course || "_"] = Chat.id; Chat.course = course; Chat.id = Chat.lastByTab[course || "_"] || null; }
+  }
   document.querySelectorAll("main > section.view").forEach(s => s.hidden = s.dataset.v !== v);
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab ? location.hash === "#" + a.dataset.tab : a.dataset.v === v && !(v === "chat" && Chat.course)));
+  const tabs = TUTOR_TABS(); document.querySelectorAll("#nav a[data-tab]").forEach(a => a.hidden = !tabs[a.dataset.tab]);
   if (typeof agentShown === "function") agentShown(v === "agent");
   RENDER[v]?.();
   if (v !== "chat" && v !== "agent") $("#main").scrollTop = 0;
@@ -119,6 +125,7 @@ docket.onVaultChanged(() => { reloadVault(); Learner.pullFromCortex(); });
 let lastDay = todayISO();
 setInterval(() => { if (todayISO() !== lastDay) { if (Agenda.sel === lastDay) Agenda.sel = todayISO(); lastDay = todayISO(); if (currentView() === "agenda") renderAgenda(); renderTodayCount(); renderDue(); } }, 60000);
 
+Act.init(); // Brain Tutor's screens live inside the chat now (actions.js)
 (async () => {
   const c = await docket.config();
   if (!c.vault) banner("Choose your Obsidian vault in Settings so Docket can read your class agendas.", "bad", "vault");

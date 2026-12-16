@@ -38,10 +38,12 @@ function md(src) {
   // Placeholders use private-use characters: marked turns NUL into U+FFFD, which broke the swap back
   // and left only the index (math showed up as "0", "1"...).
   const hold = html => `\uE000${keep.push(html) - 1}\uE001`;
-  let s = String(src ?? "").replace(/<learned>[\s\S]*?(<\/learned>|$)/gi, ""); // the tutor's private notes (see send() in tutor.js)
+  let s = String(src ?? "").replace(/<learned>[\s\S]*?(<\/learned>|$)/gi, "").replace(/<rung\s+[^>]*\/?>(\s*<\/rung>)?/gi, ""); // and its ladder progress tags // the tutor's private notes (see send() in tutor.js)
   // Animations (```anim scenes) and step-by-step equations (```steps), brought to life by animate.js.
   s = s.replace(/```anim[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(Anim.scene(code)));
   s = s.replace(/```steps[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(Anim.steps(code) || DOMPurify.sanitize(marked.parse(m))));
+  s = s.replace(/```docket[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(typeof Act !== "undefined" ? Act.placeholder(code) : ""));
+  s = s.replace(/```docket[^\n]*\n(?![\s\S]*```)[\s\S]*$/i, () => hold(`<div class="drawing">Setting that up…</div>`));
   s = s.replace(/```(anim|steps)[^\n]*\n(?![\s\S]*```)[\s\S]*$/i, (_, k) => hold(`<div class="drawing">${/anim/i.test(k) ? "Building an animation…" : "Writing out the steps…"}</div>`));
   // Diagrams: ```svg fences (and bare <svg> blocks) render as pictures. Unfinished ones while streaming show a note.
   s = s.replace(/```svg[^\n]*\n([\s\S]*?)```/gi, (m, code) => hold(svgFigure(code) || DOMPurify.sanitize(marked.parse(m))));
@@ -287,7 +289,7 @@ const Learner = {
   },
   systemBlock() {
     const weak = this.weakSpots(), sig = this.doc.signals || [];
-    return `<learner_profile>\nWhat you've learned so far about how Micah learns. Adapt every answer to it: match his learning style (format, length, pace, pictures vs. words, kinds of examples), lean on what works, avoid what doesn't, and revisit weak spots when relevant.\n\n${this.profile()}\n${weak.length ? `\nNotes where his recent quiz and flashcard accuracy is lowest: ${weak.join(", ")}\n` : ""}${typeof Mistakes !== "undefined" ? Mistakes.summary() : ""}${sig.length ? `\n<recent_reactions>\nHow Micah reacted to recent tutoring, oldest first. These are newer than the profile above; where they disagree, follow these. Change your approach right away (e.g. if he found a reply confusing or too long, go simpler, shorter, more visual).\n${sig.map(s => `- ${s.when.replace("T", " ")} ${s.kind}: ${s.text}`).join("\n")}\n</recent_reactions>\n` : ""}</learner_profile>`;
+    return `<learner_profile>\nWhat you've learned so far about how Micah learns. Adapt every answer to it: match his learning style (format, length, pace, pictures vs. words, kinds of examples), lean on what works, avoid what doesn't, and revisit weak spots when relevant.\n\n${this.profile()}\n${weak.length ? `\nNotes where his recent quiz and flashcard accuracy is lowest: ${weak.join(", ")}\n` : ""}${typeof Mistakes !== "undefined" ? Mistakes.summary() : ""}${typeof Ladders !== "undefined" ? Ladders.summary() : ""}${sig.length ? `\n<recent_reactions>\nHow Micah reacted to recent tutoring, oldest first. These are newer than the profile above; where they disagree, follow these. Change your approach right away (e.g. if he found a reply confusing or too long, go simpler, shorter, more visual).\n${sig.map(s => `- ${s.when.replace("T", " ")} ${s.kind}: ${s.text}`).join("\n")}\n</recent_reactions>\n` : ""}</learner_profile>`;
   },
   /* Cortex copy: "Cortex/Brain Tutor/How Micah learns.md" in the vault (see learn:write in main.js). */
   async pushToCortex(reason, changes = []) {

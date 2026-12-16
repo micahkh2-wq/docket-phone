@@ -3,7 +3,9 @@
    Ported from the Brain Tutor artifact. Claude now searches the vault with Claude Code's
    read-only Grep/Glob/Read tools instead of the artifact's in-page note tools. */
 
-const TUTOR_RULES = () => `You are Brain Tutor, a personal study tutor for Micah, a high school student, inside his Docket app. Your working directory is Micah's Obsidian vault (his "second brain"). You can search it with Grep and Glob and open notes with Read; you can't change any files. Today is ${longDate()}.
+const TUTOR_RULES = () => `${Chat.course ? `This is Micah's ${Chat.course} tab: you are his ${Chat.course} tutor. Everything here is about ${Chat.course}. Look in its folder ("02 Areas/School/${Chat.course}/") and the text copies of its files first, use its ladders, and keep examples and practice in this subject unless he asks about something else.
+
+` : ""}You are Brain Tutor, a personal study tutor for Micah, a high school student, inside his Docket app. Your working directory is Micah's Obsidian vault (his "second brain"). You can search it with Grep and Glob and open notes with Read; you can't change any files. Today is ${longDate()}.
 
 Vault layout: courses live under "02 Areas/School/<course>/" with "Notes/" (unit notes), "Weeks/" (each week's class agenda from Canvas) and course files. "02 Areas/School/What's Due.md" lists Canvas assignments.
 Micah edits this vault in Cortex, his own notes app (Obsidian is no longer used). Cortex's files are in the vault's "Cortex/" folder: "Cortex/Chats/" has summaries of his past Claude chats (search them when he refers to earlier work or decisions), "Cortex/Agents/" has briefings for his routines (Canvas agenda fetch, schedule sweep, review agent), and "Cortex/flashcards.json" is his Cortex flashcard schedule. When you point him to a note, he can open it in Cortex from the note's "Open in Cortex" button.
@@ -48,6 +50,13 @@ ${Chat.mode === "explain" ? `- Micah switched to "Just explain" mode: explain di
 ${PHONE ? "" : `- To show a page of a textbook, slide deck or worksheet (a figure, a worked example, the actual problem), put its page image in your answer as a markdown image with the exact path from its "[page image: ...]" line, like ![Giancoli p. 141, Figure 6-3](C:\\...\\p0161.jpg). Docket displays it. Only use paths you saw on a page image line.`}
 - Teach-back: when Micah's message starts with "Teach-back:", he's going to teach you the topic (explaining is one of the best ways to learn it). Play Sam, a curious classmate who missed that class. Don't explain or lecture; ask one short, honest question at a time that a confused classmate would ask ("wait, why does that happen?", "what if the ramp were steeper?", "how do you know which one to use?"), push gently on vague or wrong parts, and ask for an example or a sketch. After 4 to 6 exchanges, or when he says he's done, step out of character and give feedback: what he explained well, what was missing or wrong (be specific, with the correct idea), a score out of 4 for accuracy, completeness, use of an example or representation, and clarity, and one thing to practice.
 - When Micah sends a picture of his handwritten work, read every line, then go step by step: say which steps are right, find the first wrong step, quote it, and explain what went wrong without redoing the whole problem for him. If the picture is hard to read, say which part.
+- Teach EVERY topic as a ladder. First the plainest version of the problem (the basics). Once he solves it, add ONE twist at a time, each as a harder problem, and name the twist before he starts ("New twist: this time we don't know the launch speed."). Never stack two new twists in one problem.
+- Ladders for his topics are notes in "Cortex/Brain Tutor/Ladders/" (one per course and topic), built from his own notes, class files and textbooks, with sources. Before teaching, quizzing or making practice on a topic, Glob for its ladder note and Read it. Follow it: start at the first rung he hasn't got (see "Where Micah is" there and in <ladders>), use the example problems from his materials with new numbers, and use the twist names. If there's no ladder yet, build one in your head from his notes the same way (basics, then each twist from his materials) and suggest he builds it on the Ladders page.
+- Each ladder note also has the topic's methodology: "How to spot it" (cues, and look-alike topics), "Ways to tackle it" (every approach, and when each is best) and "Method, step by step". Teach those too: when he starts a topic, show how to recognize it and the method; when a problem could be solved more than one way, ask him which approach fits and why, and after he solves it, show the other approach in a line or two.
+- Socratic hints, always on ladder problems (even in "Just explain" mode, unless he asks for the answer): when he's stuck or wrong, don't explain the fix. Ask ONE guiding question per reply, climbing only as far as he needs: (1) "What's the problem asking for, and what do you know?" (2) "Which kind of problem is this? What in the problem tells you?" (the cues from the ladder note) (3) "Which approach fits, and what's the first equation or step?" (4) point at the exact step that broke with a question ("What's v_y at the very top?") (5) only then show a worked step, and hand the rest back. Build on what he says, quote his own words, and never answer your own question in the same message.
+- Adapt rung by rung, from his answers. Two right in a row on a rung: move up one rung. Wrong: find the exact step that broke, give a worked example of that twist (or a smaller in-between problem), then a fresh problem on the same rung. If he gets two wrong in a row, drop back a rung. If he's flying (fast, right, confident), skip ahead to the hardest rung he hasn't done, and come back if he misses. Never jump more than one new twist at once.
+- Interleave. Once he has rungs down on two or more ladders (see <ladders>), slip in a review problem from a different topic every 2 or 3 problems, without saying which topic it is. Ask him first "What kind of problem is this, and how will you tackle it?" before he solves it. Mixed practice is what teaches choosing the right method.
+- After he answers a problem from a ladder, end your message with a tag on its own line, exactly like <rung ladder="LADDER_ID" step="b" result="right" hints="0"/> (step is b for the basics or the rung number; result is right, wrong or partly; hints is how many hints he needed; LADDER_ID is the ladder's id from its note). Docket hides the tag and uses it to track where he is, so add it every time.
 - When quizzing in chat, ask one question at a time and wait for his answer.
 ${Files.pagesDir ? `- The full text of every Canvas page in every course (weekly agendas with each day's homework problem numbers, course info, review pages) is in this folder, refreshed every 30 minutes: ${Files.pagesDir} (one folder per course, "_INDEX.md" lists them). Week pages there are newer than the vault's "Weeks/" notes, which can be out of date.
 ` : ""}- Never guess what's assigned. Before saying what homework, problems or readings are assigned (or whether something is homework), find the exact line: first <agenda> below (it includes the past days of this week and last week), then the course's week page in the Canvas pages folder. Quote the day and the line. If you still can't find it, say so plainly; don't present a guess as the assignment.
@@ -66,10 +75,16 @@ You can't change files yourself. Docket keeps his learner profile in Cortex ("Co
 ${agendaDigest(10, true) || "(nothing listed)"}
 </agenda>
 ${Notes.rules ? `\n<vault_conventions>\n${Notes.rules.slice(0, 6000)}\n</vault_conventions>\n` : ""}
+${typeof ACTIONS_RULES === "function" ? ACTIONS_RULES() : ""}
+
 ${Learner.systemBlock()}`;
 
 /* ---------------- chat ---------------- */
-const Chat = { id: null, ctl: null, live: null, mode: localStorage.getItem("docket.tutorMode") === "explain" ? "explain" : "guide" };
+/* Class tabs: Physics and Calc each get their own tutor (own chats, starters, and focus on that class's
+   materials and ladders). The plain Tutor tab is for everything else. Chat.course is the open tab's class. */
+const TUTOR_TABS = () => ({ physics: Notes.courses().find(c => /physics/i.test(c)) || "", calc: Notes.courses().find(c => /calc/i.test(c)) || "" });
+const tabCourse = () => TUTOR_TABS()[location.hash.slice(1)] || "";
+const Chat = { course: "", lastByTab: {}, id: null, ctl: null, live: null, mode: localStorage.getItem("docket.tutorMode") === "explain" ? "explain" : "guide" };
 // "Guide me" (hints and questions before answers) or "Just explain". See TUTOR_RULES.
 function paintMode() {
   const b = $("#mode"); if (!b) return;
@@ -89,7 +104,7 @@ document.addEventListener("anim-predict", e => {
 });
 function chats() { return Store.all("chat").sort((a, b) => (b.updated || "").localeCompare(a.updated || "")); }
 function renderChatList() {
-  const list = chats();
+  const list = chats().filter(c => (c.course || "") === (Chat.course || ""));
   $("#chatList").innerHTML = list.length ? list.map(c => `<div class="item${c.id === Chat.id ? " on" : ""}"><button class="open" data-id="${esc(c.id)}">${esc(c.title || "New chat")}</button><button class="x" data-del="${esc(c.id)}" aria-label="Delete chat" title="Delete">✕</button></div>`).join("")
     : `<p class="muted small" style="padding:0 10px">Your chats will be listed here.</p>`;
 }
@@ -101,23 +116,34 @@ $("#chatList").addEventListener("click", e => {
 $("#newChat").onclick = () => { Chat.id = null; renderChat(); $("#box").focus(); };
 
 const STARTERS = () => {
+  if (Chat.course) { const k = Chat.course; return [
+    ["Teach me a topic, ladder way", `Teach me a ${k} topic the ladder way: the basics first, then each twist from my materials. Ask me which topic first.`],
+    ["Where am I?", `Where am I in ${k}? What should I work on next, based on my ladders, mistakes and what's coming up?`],
+    ["Quiz me on my weak spots", `Quiz me one question at a time on the ${k} topics I've been getting wrong.`],
+    ["Mixed practice", `Give me mixed practice across my ${k} ladders, unlabeled, so I have to figure out what kind of problem each one is.`],
+    ["Make flashcards", `Make me flashcards for my most recent ${k} unit.`],
+    ["Plan a study block", `Plan a ${k} study block for me right now. Ask me how much time I have first.`],
+    ["Check my work (photo)", "__photo"]]; }
   const c = Notes.courses(), phys = c.find(x => /physics/i.test(x)) || "physics";
   return [
     ["What's due this week?", "What's due this week across all my classes, and what should I work on first?"],
     [`Explain a ${phys} topic`, `Pick the most recent unit in my ${phys} notes and explain its key ideas with a worked example.`],
+    ["Teach me a topic, ladder way", `Teach me a ${phys} topic the ladder way: the basics first, then each twist from my materials. Ask me which topic first.`],
     ["Quiz me on my weak spots", "Quiz me one question at a time on the topics I've been getting wrong."],
-    ["Make a study plan", "Help me make a study plan for my next test."],
+    ["Make flashcards", "Make me flashcards for my most recent unit."],
+    ["Plan a study block", "Plan a study block for me right now. Ask me which class and how much time I have first."],
     ["Teach it back", "Teach-back: I'll teach you a topic from my notes. Ask me which one first."],
     ["Check my work (photo)", "__photo"]
   ];
 };
 function renderChat() {
+  Act.rescue();
   renderChatList();
   const c = Chat.id ? Store.get(Chat.id) : null;
   const turns = c?.turns || [];
   const inner = $("#msgInner");
   if (!turns.length && !Chat.live) {
-    inner.innerHTML = `<div style="padding-top:6vh"><div class="eyebrow">${esc(Notes.vault || "")} · ${Notes.list.length} notes</div><h2 style="margin-top:6px">What are we studying?</h2>
+    inner.innerHTML = `<div style="padding-top:6vh"><div class="eyebrow">${esc(Notes.vault || "")} · ${Notes.list.length} notes</div><h2 style="margin-top:6px">${Chat.course ? `${esc(Chat.course)} tutor` : "What are we studying?"}</h2>
       <p class="muted">Ask anything about your classes. The tutor searches your notes and your agenda first and links the notes it used.</p>
       <div class="starters">${STARTERS().map(([t, q]) => `<button data-q="${esc(q)}" data-ai><b>${esc(t)}</b></button>`).join("")}</div></div>`;
     inner.querySelectorAll("[data-q]").forEach(b => { b.disabled = !AI.ok; b.onclick = () => b.dataset.q === "__photo" ? (PHONE || !docket.saveImage ? toast("Pictures work in Docket on your PC.") : $("#picFile").click()) : send(b.dataset.q); });
@@ -126,8 +152,9 @@ function renderChat() {
   inner.innerHTML = turns.map((t, i) => t.role === "user" ? `<div class="msg user">${picsHtml(t.pics)}${mathText(t.text)}</div>`
     : `<div class="msg bot">${t.tools?.length ? `<div class="tools">${t.tools.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}<div class="md">${md(t.text)}</div>
       ${t.note ? `<div class="muted small">${esc(t.note)}</div>` : ""}
-      <div class="rate" data-i="${i}">${[["helpful", "Helped"], ["confusing", "Confusing"], ["too_long", "Too long"], ["too_easy", "Too easy"]].map(([k, l]) => `<button data-r="${k}" class="${t.rating === k ? "on" : ""}">${l}</button>`).join("")}<button data-copy>Copy</button></div></div>`).join("");
+      ${t.local ? "" : `<div class="rate" data-i="${i}">${[["helpful", "Helped"], ["confusing", "Confusing"], ["too_long", "Too long"], ["too_easy", "Too easy"]].map(([k, l]) => `<button data-r="${k}" class="${t.rating === k ? "on" : ""}">${l}</button>`).join("")}<button data-copy>Copy</button></div>`}</div>`).join("");
   if (Chat.live) inner.insertAdjacentHTML("beforeend", `<div class="msg user">${picsHtml(Chat.live.pics)}${mathText(Chat.live.q)}</div><div class="msg bot" id="liveMsg"></div>`), paintLive();
+  Act.mount();
   const box = $("#msgs"); box.scrollTop = box.scrollHeight;
 }
 function paintLive() {
@@ -236,13 +263,13 @@ $("#stop").onclick = () => Chat.ctl?.abort();
 async function send(text) {
   if (!AI.ok) return toast(AI.errText({ code: "no_claude" }));
   if (Chat.live) return;
-  if (location.hash !== "#chat") location.hash = "chat";
+  if (currentView() !== "chat") location.hash = "chat";
   box.value = "";
   const pics = Pics.list.splice(0).map(p => ({ name: p.name, path: p.path })); paintPics();
   if (!text) text = pics.length ? "Help me with this picture. If it's my work on a problem, check every step and tell me the first one that's wrong." : "";
   if (!Chat.id) Chat.id = "chat_" + uid8();
   const id = Chat.id;
-  const prev = Store.get(id) || { kind: "chat", title: text.slice(0, 60), turns: [] };
+  const prev = Store.get(id) || { kind: "chat", title: text.slice(0, 60), turns: [], ...(Chat.course ? { course: Chat.course } : {}) };
   Chat.live = { q: text, pics, text: "", tools: [] };
   Chat.ctl = new AbortController();
   $("#send").hidden = true; $("#stop").hidden = false;
@@ -251,7 +278,9 @@ async function send(text) {
   const lastReply = [...prev.turns].reverse().find(t => t.role === "assistant");
   const corrected = !!lastReply && CORRECTION.test(text);
   if (corrected) await Learner.signal("correction", `said "${text.replace(/\s+/g, " ").slice(0, 240)}" after a reply`, { their_message: text.slice(0, 800), tutor_reply_before: lastReply.text.slice(0, 1500) });
-  let hist = prev.turns.map(t => ({ role: t.role, content: (t.text || "(empty)") + picsNote(t.pics) + (t.role === "assistant" && t.rating ? `\n\n[Micah rated this reply: ${RATING_LABEL[t.rating]}]` : "") }));
+  let hist = prev.turns.map(t => t.local ? { role: "assistant", content: `[Docket opened the ${(Act.parse(t.text.replace(/^[\s\S]*?```docket\n|```[\s\S]*$/g, ""))?.show) || "study"} panel here]` } : ({ role: t.role, content: (t.text || "(empty)") + picsNote(t.pics) + (t.role === "assistant" && t.rating ? `\n\n[Micah rated this reply: ${RATING_LABEL[t.rating]}]` : "") }));
+  // Two assistant turns in a row (a panel, then a reply) read as one.
+  hist = hist.reduce((a, t) => { const p = a[a.length - 1]; if (p && p.role === t.role) p.content += "\n\n" + t.content; else a.push({ ...t }); return a; }, []);
   while (hist.length > 24 || hist.reduce((a, t) => a + t.content.length, 0) > 120000) hist = hist.slice(2);
   while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
   const input = [{ role: "user", content: TUTOR_RULES() }, ...hist, { role: "user", content: text + picsNote(pics) }];
@@ -265,12 +294,13 @@ async function send(text) {
   }
   // The tutor's <learned> notes are for the profile, not the chat.
   const noticed = [...out.matchAll(/<learned>([\s\S]*?)<\/learned>/gi)].map(m => m[1].trim()).filter(Boolean).slice(0, 2);
-  out = out.replace(/<learned>[\s\S]*?(<\/learned>|$)/gi, "").trim();
+  out = takeRungTags(out.replace(/<learned>[\s\S]*?(<\/learned>|$)/gi, "").trim());
   const tools = live.tools;
   Chat.live = null; $("#send").hidden = false; $("#stop").hidden = true;
   const base = Store.get(id) || prev;
   const turns = [...base.turns, { role: "user", text, ...(pics.length ? { pics } : {}) }, { role: "assistant", text: out || "(no answer)", tools, note }].slice(-80);
   await Store.put(id, { ...base, kind: "chat", turns, updated: new Date().toISOString() });
+  if (out && Chat.id === id) Act.afterReply(out);
   renderChat();
   if (out) {
     for (const n of noticed) await Learner.signal("tutor_noticed", n, { note: n.slice(0, 400) });
@@ -278,7 +308,7 @@ async function send(text) {
     Learner.maybeReflect(corrected ? "You asked for a different approach" : "After a chat", corrected);
   }
 }
-function askInChat(text) { Chat.id = null; location.hash = "chat"; setTimeout(() => send(text), 0); }
+function askInChat(text) { if (currentView() !== "chat") { Chat.id = null; location.hash = "chat"; } setTimeout(() => send(text), 0); }
 
 /* ---------------- topic picker (quiz + cards) ---------------- */
 function topicPicker(id, sel) {
@@ -328,7 +358,7 @@ function contextFor(topic) {
 }
 
 /* ---------------- quiz ---------------- */
-const Quiz = { topic: "", count: 10, kinds: "mixed", data: null, answers: [], conf: [], busy: false, ctl: null, from: null };
+const Quiz = { topic: "", count: 10, kinds: "mixed", data: null, answers: [], conf: [], hints: [], busy: false, ctl: null, from: null };
 
 /* Ready-made quizzes: vault notes with "type: quiz" in the frontmatter (question blocks as "**1.** text",
    "- A) choice" lines and a "> [!success]- Answer" callout). Graded here, no AI call needed. */
@@ -365,7 +395,7 @@ function startSavedQuiz(n, count) {
   const d = parseQuizNote(n); if (!d.questions.length) return toast("Couldn't read questions from that note.");
   let qs = d.questions;
   if (count && count < qs.length) { qs = [...qs]; for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; } qs = qs.slice(0, count); }
-  Quiz.topic = d.title; Quiz.from = { note: n, n: count }; Quiz.data = { title: d.title + (count ? ` (${qs.length} random)` : ""), questions: qs, sources: d.sources }; Quiz.answers = []; Quiz.conf = [];
+  Quiz.topic = d.title; Quiz.from = { note: n, n: count }; Quiz.data = { title: d.title + (count ? ` (${qs.length} random)` : ""), questions: qs, sources: d.sources }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
   renderQuiz();
 }
 /* Practice exam: timed, answers hidden until he submits (or time runs out), then graded like a quiz. */
@@ -482,7 +512,7 @@ const missChips = id => { const m = Store.get(id) || {}; return `<div class="mis
 function retestMistakes(list = Mistakes.open()) {
   const qs = list.slice(0, 15).map(m => ({ kind: m.choices?.length >= 2 ? "multiple_choice" : "short_answer", question: m.question, choices: m.choices || [], answer_index: m.answer_index, answer: m.answer, explanation: m.explanation, source: m.source, mid: m.id, ...(m.frq ? { frq: true } : {}) }));
   if (!qs.length) return toast("No open mistakes to re-test. Nice.");
-  Quiz.topic = "My mistakes"; Quiz.from = null; Quiz.data = { title: `Re-test: ${qs.length} mistake${qs.length > 1 ? "s" : ""}`, questions: qs, sources: [...new Set(qs.map(q => q.source).filter(Boolean))] }; Quiz.answers = []; Quiz.conf = [];
+  Quiz.topic = "My mistakes"; Quiz.from = null; Quiz.data = { title: `Re-test: ${qs.length} mistake${qs.length > 1 ? "s" : ""}`, questions: qs, sources: [...new Set(qs.map(q => q.source).filter(Boolean))] }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
   location.hash = "quiz"; renderQuiz();
 }
 function confNote(a) {
@@ -499,6 +529,7 @@ function qCard(q, i) {
   const a = Quiz.answers[i];
   const mc = q.kind === "multiple_choice" && q.choices?.length;
   return `<div class="panel q" data-i="${i}"><div class="num">Question ${i + 1}</div><div class="md">${md(q.question)}</div>${q.image ? `<figure class="pageimg"><img src="docket-vault://v/${encodeURIComponent(q.image)}" alt="Figure" style="max-width:420px;background:#fff;border-radius:6px"></figure>` : ""}
+    ${a ? "" : `${(Quiz.hints[i] || []).map((h, k) => `<div class="hint"><b>Hint ${k + 1}</b> <span class="md">${md(h)}</span></div>`).join("")}<div class="row"><button type="button" class="btn sm hintbtn" data-hint data-ai ${(Quiz.hints[i] || []).length >= 3 ? "disabled" : ""}>${(Quiz.hints[i] || []).length ? "Another hint" : "Hint"}</button></div>`}
     ${a ? "" : `<div class="conf" role="group" aria-label="How sure are you?"><span>How sure are you?</span>${CONF.map(([k, l]) => `<button type="button" data-conf="${k}" class="${Quiz.conf[i] === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${mc ? `<div class="choices">${q.choices.map((c, j) => `<button class="choice${a ? (j === q.answer_index ? " right" : (a.pick === j ? " wrong" : "")) : ""}" data-j="${j}" ${a ? "disabled" : ""}><span class="md">${md(c)}</span></button>`).join("")}</div>`
       : a ? `<div class="msg user" style="align-self:stretch;max-width:none">${mathText(a.given)}</div>` : `${q.frq ? `<p class="muted small" style="margin:0">Answer every part. Show your reasoning and equations the way you would on the exam; it's graded point by point.</p>` : ""}<div class="ans${q.frq ? " frq" : ""}" data-placeholder="Your answer" aria-label="Your answer"></div><div class="row"><button class="btn primary sm check" data-ai>Check</button><button class="btn sm skip">Show answer</button></div>`}
@@ -509,6 +540,22 @@ function qCard(q, i) {
 function wireQ(el) {
   const i = +el.dataset.i, q = Quiz.data.questions[i];
   el.querySelectorAll("[data-miss]").forEach(b => b.onclick = () => { const m = b.closest("[data-mid]").dataset.mid; if (b.dataset.miss === "explain") { const x = Store.get(m); return askInChat(`I got this wrong${x.type ? ` (I think it was: ${MISS[x.type]?.toLowerCase()})` : ""}. Find exactly where my thinking went wrong, then give me one similar question to try.\n\nQ: ${x.question}\nMy answer: ${x.given}\nCorrect: ${x.answer}${x.source ? `\nSource: [[${x.source}]]` : ""}`); } Mistakes.tag(m, b.dataset.miss); b.closest(".miss").querySelectorAll("[data-miss]").forEach(y => y.classList.toggle("on", y === b)); });
+  const hb = el.querySelector("[data-hint]");
+  if (hb) hb.onclick = async () => {
+    const got = Quiz.hints[i] || [];
+    hb.disabled = true; hb.textContent = "Thinking…";
+    const typed = el.querySelector(".ans")?.value.trim();
+    const l = q.ladder && Store.get(q.ladder), st = l && Ladders.steps(l).find(s => s.key === String(q.rung));
+    try {
+      const r = await AI.json(`Micah is stuck on this practice question and asked for hint ${got.length + 1} of 3. Give a Socratic hint: ONE short guiding question (not a statement, not the answer, no numbers worked out), the next rung up from the hints he already has: hint 1 asks what the problem wants and what's known; hint 2 asks which kind of problem it is or which idea fits${st ? " (use the cues and the key move below)" : ""}; hint 3 points at the exact step with a question. Under 40 words; LaTeX in $...$.
+Question: ${q.question}
+${q.choices?.length ? `Choices: ${q.choices.join(" | ")}\n` : ""}Correct answer (do NOT reveal): ${q.answer}
+${typed ? `What he's written so far: ${typed}\n` : ""}${got.length ? `Hints he already has: ${got.join(" / ")}\n` : ""}${st ? `Ladder rung: ${st.name}. Key move: ${st.key_move}. How to spot the topic: ${(l.identify?.cues || []).slice(0, 5).join("; ")}\n` : ""}
+Reply with JSON: {"hint": "..."}`, { modelTier: "quick" });
+      if (r?.hint) { Quiz.hints[i] = [...got, String(r.hint)]; Learner.record("quiz_hint", { question: q.question.slice(0, 300), hint: String(r.hint).slice(0, 300), n: got.length + 1 }); }
+    } catch (e) { toast(AI.errText(e)); }
+    renderQuiz();
+  };
   el.querySelectorAll("[data-conf]").forEach(b => b.onclick = () => { Quiz.conf[i] = Quiz.conf[i] === b.dataset.conf ? "" : b.dataset.conf; el.querySelectorAll("[data-conf]").forEach(x => x.classList.toggle("on", x.dataset.conf === Quiz.conf[i])); });
   el.querySelectorAll(".choice:not(:disabled)").forEach(b => b.onclick = () => {
     const j = +b.dataset.j, ok = j === q.answer_index;
@@ -540,6 +587,7 @@ Student answer: ${given}`);
 function answer(i, a) {
   const q = Quiz.data.questions[i];
   a.conf = Quiz.conf[i] || "";
+  if (Quiz.hints[i]?.length) a.hints = Quiz.hints[i].length;
   if (a.verdict !== "correct" && a.given !== "(skipped)") a.mid = Mistakes.log(q, a);
   if (q.mid && a.verdict === "correct") Mistakes.fixed(q.mid);
   Quiz.answers[i] = a;
@@ -547,6 +595,7 @@ function answer(i, a) {
   else if (a.conf === "guess" && a.verdict === "correct") fixCard(q, 2);
   renderQuiz();
   Learner.recordMastery(q.source, a.verdict === "correct");
+  if (q.ladder && q.rung != null) Ladders.record(q.ladder, q.rung, a.verdict === "correct" && !a.hints ? "right" : a.verdict === "correct" ? "hinted" : "wrong");
   Learner.record("quiz", { topic: Quiz.topic, question: q.question.slice(0, 400), their_answer: a.given.slice(0, 400), verdict: a.verdict, source: q.source, ...(a.conf ? { confidence: a.conf } : {}) });
   document.querySelector(`.q[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (Quiz.answers.filter(Boolean).length === Quiz.data.questions.length) Learner.maybeReflect("Finished a quiz on " + Quiz.topic);
@@ -554,10 +603,13 @@ function answer(i, a) {
 async function makeQuiz() {
   const topic = (Quiz.topic || "").trim(); if (!topic) return toast("Pick or type a topic first.");
   if (!AI.ok) return toast(AI.errText({ code: "no_claude" }));
-  let ctx; try { ctx = contextFor(topic); } catch (e) { return toast(e.message); }
+  if (!Quiz.ladder && /^mixed review$/i.test(topic) && Ladders.mixPool().length >= 4) Quiz.ladder = "mix:";
+  const lq = Quiz.ladder ? (() => { try { return ladderQuizPrompt(Quiz.ladder); } catch { return null; } })() : null;
+  if (Quiz.ladder && !lq?.pick?.length) { Quiz.ladder = null; return toast("That ladder has no rungs to quiz yet."); }
+  let ctx; try { ctx = lq ? { text: lq.text, used: [...new Set(lq.pick.map(x => x.l.topic))], label: Quiz.topic } : contextFor(topic); } catch (e) { return toast(e.message); }
   if (Quiz.exam?.done) Quiz.exam = null;
   const exam = Quiz.exam && !Quiz.exam.start;
-  const kinds = exam ? "mc" : Quiz.kinds, count = exam ? Quiz.exam.n : Quiz.count;
+  const kinds = exam ? "mc" : lq ? "mixed" : Quiz.kinds, count = exam ? Quiz.exam.n : lq ? lq.pick.length : Quiz.count;
   const frq = kinds === "frq";
   const mix = { mc: "only multiple choice", short: "only short answer", mixed: "about two-thirds multiple choice, the rest short answer",
     concept: "only multiple choice concept questions with little or no calculation, each aimed at a well-documented student misconception for this topic (in physics, e.g. a force is needed to keep something moving, heavier objects fall faster, velocity and acceleration point the same way, a graph is a picture of the path, action-reaction forces cancel; in calculus, e.g. the derivative is the function's value, average value vs average rate of change, area is always positive). Make the wrong choices the answers a student with that misconception would pick, and in explanation name the misconception and why it's tempting",
@@ -571,14 +623,16 @@ Base every question on the notes below and test understanding, not trivia. Vary 
 Multiple choice: 4 choices, one correct, plausible distractors, answer_index is 0-3. Short answer: choices is [] and answer_index is -1.
 explanation teaches why the answer is right. source is the exact note title it came from. Use LaTeX ($...$) for math.
 
-Reply with only JSON: {"title": "...", "questions": [{"kind": "multiple_choice" | "short_answer", "question": "...", "choices": ["..."], "answer_index": 0, "answer": "...", "explanation": "...", "source": "..."}]}
+Reply with only JSON: {"title": "...", "questions": [{"kind": "multiple_choice" | "short_answer", "question": "...", "choices": ["..."], "answer_index": 0, "answer": "...", "explanation": "...", "source": "..."${lq ? `, "ladder": "ladder id", "rung": "b"` : ""}}]}
 
 ${ctx.text}`, { signal: Quiz.ctl.signal });
     const qs = (r?.questions || []).filter(q => q && q.question && q.answer).map(q => ({ ...q, choices: !frq && Array.isArray(q.choices) ? q.choices.map(String) : [], kind: !frq && Array.isArray(q.choices) && q.choices.length >= 2 ? "multiple_choice" : "short_answer", answer_index: Number(q.answer_index), source: String(q.source || ""), ...(frq ? { frq: true } : {}) }));
     if (!qs.length) throw { code: "invalid_json" };
-    Quiz.data = { title: (exam ? "Practice exam: " : "") + String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = [];
+    if (lq) qs.forEach((q, i) => { const x = lq.pick.find(p => p.l.id === q.ladder && p.s.key === String(q.rung)) || lq.pick[i]; if (x) { q.ladder = x.l.id; q.rung = x.s.key; } });
+    Quiz.data = { title: (exam ? "Practice exam: " : "") + String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
+    Quiz.ladder = null;
     if (exam) { Quiz.picks = []; Quiz.exam.start = Date.now(); Quiz.exam.end = Date.now() + Quiz.exam.minutes * 60000; }
-  } catch (e) { if (exam) Quiz.exam = null; if (e.code !== "cancelled") toast(AI.errText(e)); }
+  } catch (e) { if (exam) Quiz.exam = null; Quiz.ladder = null; if (e.code !== "cancelled") toast(AI.errText(e)); }
   finally { Quiz.busy = false; renderQuiz(); }
 }
 

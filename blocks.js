@@ -82,7 +82,10 @@ Design ONE study session for Micah (high school, AP classes) right now.
 - ${test ? `Next ${course} test: ${test.text}, ${test.days === 0 ? "today" : `in ${test.days} day(s)`}` : "No test in the next 3 weeks"}
 - Flashcards due today: ${due.length}${fix ? ` (${fix} are "Fix these" cards: confident mistakes to re-test)` : ""}
 ${saved.length ? `- Ready-made AP Classroom quizzes in Cortex for this class: ${saved.join("; ")}\n` : ""}
+${(() => { const ls = Ladders.all().filter(l => l.course === course); return ls.length ? `- His topic ladders for this class (basics, then twists, from his materials), and where he is on each:\n${ls.map(l => { const f = Ladders.frontier(l); return `  - "${l.topic}" (ladder id ${l.id}): ${f ? (f.key === "b" ? "on the basics" : `on rung ${f.key} of ${l.rungs.length}, "${f.name}"`) : "all rungs done"}`; }).join("\n")}\n` : ""; })()}
 How to design it (these come from learning research, follow them):
+- Teach and practice the ladder way: basics first, then one twist at a time, starting from the rung he's on. For a topic with a ladder, a learn or practice segment is a chat prompt like "Ladder: teach me <topic> the ladder way from where I am. Ladder id <id>. One problem at a time." For a topic without one, say "basics first, then one twist at a time" in the prompt.
+- Interleave: if he has two or more ladders in this class, include a mixed-practice segment ({"kind": "ladder_mix"}) where problems from different topics come shuffled and unlabeled, so he practices spotting which is which. Put it after the main practice, before the wrap-up.
 - Segments add up to exactly ${Block.minutes} minutes. He works in 25-minute focus blocks: for 50 minutes or more, put a 5-minute break after about every 25 minutes of work. No segment over 25 minutes; no work segment under 3.
 - Start with a 2 to 5 minute warm-up that makes him pull things from memory before looking at notes: a closed-book brain dump of what he knows, or 2 or 3 quick questions (if the topic is new, a pretest: guessing before learning still helps).
 - Fit the level. New or shaky (1-2): mostly worked examples and short explanations with the tutor, then a few practice problems with feedback right away. Getting it (3): practice with feedback, faded examples where he does more of each step, "why does this step work" self-explanation. Solid or test-ready (4-5): little re-teaching; mixed, interleaved, exam-style practice under time, AP free response, and teaching it back.
@@ -100,6 +103,7 @@ Each segment's "action" says what Docket's "Go" button opens:
 - {"kind": "frq", "topic": "<note title or class>", "count": 1}: AP free-response practice
 - {"kind": "saved_quiz", "title": "<exact ready-made quiz title>", "count": 10}
 - {"kind": "cards"}: review due flashcards
+- {"kind": "ladder_mix"}: a mixed quiz across his ladders in this class (interleaved, unlabeled)
 - {"kind": "none"}: breaks and paper work (textbook problems, writing from memory)
 
 Reply with only JSON:
@@ -154,9 +158,11 @@ function renderRun(b) {
 }
 function actionLabel(a) {
   if (a?.kind === "chat" && /^Teach-back:/i.test(a.prompt || "")) return "Go: teach it back";
+  if (a?.kind === "ladder_mix") return "Go: mixed practice";
   return { chat: "Go: open in tutor", quiz: "Go: start quiz", frq: "Go: AP free response", saved_quiz: "Go: start quiz", cards: "Go: review cards" }[a?.kind] || "";
 }
 function runAction(a) {
+  if (a.kind === "ladder_mix") { const c = curBlock()?.course || ""; if (Ladders.mixPool(c).length < 2) { toast("Not enough ladder practice yet to mix. Doing a mixed review instead."); Quiz.topic = "mixed review"; } else { Quiz.ladder = "mix:" + c; Quiz.topic = `Mixed ladders: ${c}`; } Quiz.data = null; location.hash = "quiz"; setTimeout(makeQuiz, 0); return; }
   if (a.kind === "chat") return askInChat(String(a.prompt || "Help me study this."));
   if (a.kind === "cards") { const due = dueCards(); location.hash = "cards"; if (due.length) setTimeout(() => startReview(due), 0); else toast("No cards are due right now."); return; }
   if (a.kind === "saved_quiz") { const n = savedQuizzes().find(x => x.t.toLowerCase() === String(a.title || "").toLowerCase()); if (n) { location.hash = "quiz"; setTimeout(() => startSavedQuiz(n, +a.count || 10), 0); return; } }
