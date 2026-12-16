@@ -3,7 +3,7 @@
    in order, one new thing per rung. Ladders are built from Micah's own materials, and every rung has to be backed
    by a quote that Docket checks against the file, so nothing is invented.
 
-   Building one (PC only, Build on the Ladders page):
+   Building one (PC only; the tutor's ladder action or Build in the ladder panel):
      1. Search words for the topic (quick model), from its class note.
      2. docket.ladderSources: every page of his notes, class files, textbooks and Canvas pages that matches,
         with coverage numbers (src/main/ladder.js).
@@ -203,13 +203,13 @@ ${list}`, { signal });
     toast(`Ladder ready: ${rungs.length} twists from ${good.length} problems in your materials.`);
     LB.open = id;
     // Built because the tutor asked for it: carry on teaching in that chat.
-    if (LB.thenTeach && LB.thenTeach === Chat.id && !Chat.live) setTimeout(() => send(`My ladder for ${topic} is ready. Teach me from where I am, the ladder way: the basics first, then one twist at a time.`), 400);
+    if (LB.thenTeach && LB.thenTeach === Chat.id && !Chat.live) setTimeout(() => send(`(Docket: the full ladder for ${topic} is built and checked.) Use it from here: keep going from where we are, following its rungs.`), 400);
   } catch (e) {
     if (e.code !== "cancelled") toast(e.message || AI.errText(e));
   } finally { LB.busy = null; LB.ctl = null; LB.thenTeach = null; renderLadders(); }
 }
 
-/* ---------- the Ladders page ---------- */
+/* ---------- the ladder panel (shown inside the tutor chat) ---------- */
 const LV = { course: "", open: null };
 function ladderTopics(course) {
   const notes = Notes.list.filter(n => n.p.startsWith(`02 Areas/School/${course}/Notes/`) && !/flashcard|formula sheet|quiz\b|welcome week/i.test(n.t));
@@ -233,6 +233,8 @@ function renderLadders() {
         <div class="row">${l ? `<button class="btn sm primary" data-open="${esc(l.id)}">Open</button>` : ""}<button class="btn sm pc-only" data-build="${esc(t.topic)}" data-note="${esc(t.note || "")}" data-ai ${LB.busy ? "disabled" : ""}>${l ? "Rebuild" : "Build ladder"}</button></div></div>`; }).join("") || `<p class="muted">No topic notes for this class yet.</p>`}</div>
     ${Ladders.mixPool(LV.course).length >= 3 ? `<div class="row lmix"><button class="btn primary" id="lMix" data-ai>Mixed practice: all ${esc(LV.course)} ladders</button><span class="muted small">Problems from different topics, shuffled and unlabeled, so you practice spotting which is which.</span></div>` : ""}
     <form class="row pc-only" id="lCustom" style="margin-top:12px"><input type="text" id="lTopic" placeholder="Another topic, e.g. related rates" style="flex:1"><button class="btn sm" data-ai ${LB.busy ? "disabled" : ""}>Build ladder</button></form></div>`;
+  // Built because the tutor asked mid-lesson: show only the progress, not the whole class list.
+  if (LB.busy && LB.thenTeach) [...area.children].forEach(el => el.hidden = !el.classList.contains("lbusy"));
   area.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { LV.course = b.dataset.c; renderLadders(); });
   area.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { LV.open = b.dataset.open; renderLadders(); });
   area.querySelectorAll("[data-build]").forEach(b => b.onclick = () => buildLadder(LV.course, b.dataset.build, b.dataset.note));

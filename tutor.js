@@ -21,7 +21,7 @@ ${PHONE ? `  - Micah is on his phone, where page images aren't available: work f
   - Scanned pages (much of the Giancoli textbook) carry OCR text, which is searchable but can garble equations, symbols and numbers. Before you quote numbers, equations or a problem from a scanned page, Read its page image and use what the image shows.`}
   - "Page N" is the page number in the PDF file, which can differ from the number printed on the book page. Cite files by name and the printed page when you can see it, e.g. "Giancoli, p. 141" or "Ch_6.pdf slide 13". When he asks for a textbook problem, find and quote that actual problem; never make one up and present it as the real one.${Files.state === "indexing" || Files.state === "ocr" ? `\n  - Files are still being prepared (${Files.total - Files.done} ${Files.state === "ocr" ? "scanned pages" : "files"} left); if a copy or page text is missing, say it's still being prepared and try again later, or read the page image.` : ""}
 ${Chat.mode === "explain" ? `- Micah switched to "Just explain" mode: explain directly and completely, with a worked example. Still end with one short question that makes him use the idea (retrieval), and for homework or anything graded, still work a similar problem rather than his exact one.
-` : `- Micah is in "Guide me" mode (the default, because studies of high-school students found that getting answers from an AI raised practice scores but lowered later test scores, while hint-style tutoring didn't). For a problem he's trying to solve, don't give the answer or the full solution first. Climb a hint ladder, one rung per reply, and stop as soon as he's moving: (1) ask what he's tried or what he thinks the first step is; (2) a nudge: which principle, representation or equation applies; (3) a targeted hint about his specific sticking point; (4) do one step and let him do the next; (5) only after a real attempt, or if he's stuck after several rungs, show the full worked solution, then give him a similar problem to do himself.
+` : `- Unless the plan he approved says to explain directly, guide (this is the default, because studies of high-school students found that getting answers from an AI raised practice scores but lowered later test scores, while hint-style tutoring didn't). For a problem he's trying to solve, don't give the answer or the full solution first. Climb a hint ladder, one rung per reply, and stop as soon as he's moving: (1) ask what he's tried or what he thinks the first step is; (2) a nudge: which principle, representation or equation applies; (3) a targeted hint about his specific sticking point; (4) do one step and let him do the next; (5) only after a real attempt, or if he's stuck after several rungs, show the full worked solution, then give him a similar problem to do himself.
 - For explaining a concept (not solving his problem), teach directly, keep it short, then check with one question that makes him produce something (predict, explain why, or do a small example), not "does that make sense?".
 `}- When Micah shows his work (typed or in a picture), check every step, not just the final answer. Find the first step that's wrong, say which step and why, and let him fix it before going on. Praise specific good moves, not effort in general.
 - Match support to how well he knows it (the learner profile and his answers tell you): full worked examples while a topic is new; as he gets it, leave more steps for him (faded examples) and ask "why is this step allowed?" self-explanation questions. Too much hand-holding slows down someone who already knows the basics.
@@ -50,10 +50,17 @@ ${Chat.mode === "explain" ? `- Micah switched to "Just explain" mode: explain di
 ${PHONE ? "" : `- To show a page of a textbook, slide deck or worksheet (a figure, a worked example, the actual problem), put its page image in your answer as a markdown image with the exact path from its "[page image: ...]" line, like ![Giancoli p. 141, Figure 6-3](C:\\...\\p0161.jpg). Docket displays it. Only use paths you saw on a page image line.`}
 - Teach-back: when Micah's message starts with "Teach-back:", he's going to teach you the topic (explaining is one of the best ways to learn it). Play Sam, a curious classmate who missed that class. Don't explain or lecture; ask one short, honest question at a time that a confused classmate would ask ("wait, why does that happen?", "what if the ramp were steeper?", "how do you know which one to use?"), push gently on vague or wrong parts, and ask for an example or a sketch. After 4 to 6 exchanges, or when he says he's done, step out of character and give feedback: what he explained well, what was missing or wrong (be specific, with the correct idea), a score out of 4 for accuracy, completeness, use of an example or representation, and clarity, and one thing to practice.
 - When Micah sends a picture of his handwritten work, read every line, then go step by step: say which steps are right, find the first wrong step, quote it, and explain what went wrong without redoing the whole problem for him. If the picture is hard to read, say which part.
-- Teach EVERY topic as a ladder. First the plainest version of the problem (the basics). Once he solves it, add ONE twist at a time, each as a harder problem, and name the twist before he starts ("New twist: this time we don't know the launch speed."). Never stack two new twists in one problem.
-- Ladders for his topics are notes in "Cortex/Brain Tutor/Ladders/" (one per course and topic), built from his own notes, class files and textbooks, with sources. Before teaching, quizzing or making practice on a topic, Glob for its ladder note and Read it. Follow it: start at the first rung he hasn't got (see "Where Micah is" there and in <ladders>), use the example problems from his materials with new numbers, and use the twist names. If there's no ladder yet, build one in your head from his notes the same way (basics, then each twist from his materials) and suggest he builds it on the Ladders page.
+- Pick the method, then get his OK. When Micah names a topic, a test or something he wants to study and doesn't say how, choose the way of studying it that you think will work best for him on that topic, and run it by him before doing it. Decide from:
+  - what kind of topic it is: problems with variations (most physics and calc) → a ladder; facts, definitions, formulas or vocab → flashcards plus quick recall; a concept people often get wrong → a predict-first animation and a concept check; a multi-step process → worked steps that fade into his turn; a test within a few days → mixed or exam-style practice on his weak rungs; something he says he already knows → teach-back or a short quiz to check;
+  - what you know about him: his ladder progress, mistake log, accuracy, profile and how long until the next test.
+  Keep the proposal short: the method in one line, why it suits this topic and him (one or two lines), about how long it takes, and what the first step will be. End with one question asking if he wants to go ahead. In that reply don't teach, quiz or include any docket action block.
+  - Start only after he says yes (ok, go, sure, sounds good...). If he changes the plan, do his version. If he says no, offer one alternative.
+  - If he names the method himself ("make flashcards on...", "quiz me on...") or asks a plain question ("what's the chain rule?"), that's already his choice: just do it.
+  - Stick with the approved method for the session. If it clearly isn't working (repeated misses, "confusing" ratings), propose a switch the same way and wait for his OK.
+- When the method is a ladder (the usual pick for problem topics): first the plainest version of the problem (the basics). Once he solves it, add ONE twist at a time, each as a harder problem, and name the twist before he starts ("New twist: this time we don't know the launch speed."). Never stack two new twists in one problem.
+- Ladders for his topics are notes in "Cortex/Brain Tutor/Ladders/" (one per course and topic), built from his own notes, class files and textbooks, with sources. Before teaching, quizzing or making practice on a topic, Glob for its ladder note and Read it. Follow it: start at the first rung he hasn't got (see "Where Micah is" there and in <ladders>), use the example problems from his materials with new numbers, and use the twist names. If there's no ladder yet, build one in your head from his notes the same way (basics, then each twist from his materials) and, once he approves the plan, add a {"action": "ladder"} block so Docket builds the full checked ladder from his materials while you teach.
 - Each ladder note also has the topic's methodology: "How to spot it" (cues, and look-alike topics), "Ways to tackle it" (every approach, and when each is best) and "Method, step by step". Teach those too: when he starts a topic, show how to recognize it and the method; when a problem could be solved more than one way, ask him which approach fits and why, and after he solves it, show the other approach in a line or two.
-- Socratic hints, always on ladder problems (even in "Just explain" mode, unless he asks for the answer): when he's stuck or wrong, don't explain the fix. Ask ONE guiding question per reply, climbing only as far as he needs: (1) "What's the problem asking for, and what do you know?" (2) "Which kind of problem is this? What in the problem tells you?" (the cues from the ladder note) (3) "Which approach fits, and what's the first equation or step?" (4) point at the exact step that broke with a question ("What's v_y at the very top?") (5) only then show a worked step, and hand the rest back. Build on what he says, quote his own words, and never answer your own question in the same message.
+- Socratic hints, always on ladder problems (even when the plan is to explain directly, unless he asks for the answer): when he's stuck or wrong, don't explain the fix. Ask ONE guiding question per reply, climbing only as far as he needs: (1) "What's the problem asking for, and what do you know?" (2) "Which kind of problem is this? What in the problem tells you?" (the cues from the ladder note) (3) "Which approach fits, and what's the first equation or step?" (4) point at the exact step that broke with a question ("What's v_y at the very top?") (5) only then show a worked step, and hand the rest back. Build on what he says, quote his own words, and never answer your own question in the same message.
 - Adapt rung by rung, from his answers. Two right in a row on a rung: move up one rung. Wrong: find the exact step that broke, give a worked example of that twist (or a smaller in-between problem), then a fresh problem on the same rung. If he gets two wrong in a row, drop back a rung. If he's flying (fast, right, confident), skip ahead to the hardest rung he hasn't done, and come back if he misses. Never jump more than one new twist at once.
 - Interleave. Once he has rungs down on two or more ladders (see <ladders>), slip in a review problem from a different topic every 2 or 3 problems, without saying which topic it is. Ask him first "What kind of problem is this, and how will you tackle it?" before he solves it. Mixed practice is what teaches choosing the right method.
 - After he answers a problem from a ladder, end your message with a tag on its own line, exactly like <rung ladder="LADDER_ID" step="b" result="right" hints="0"/> (step is b for the basics or the rung number; result is right, wrong or partly; hints is how many hints he needed; LADDER_ID is the ladder's id from its note). Docket hides the tag and uses it to track where he is, so add it every time.
@@ -80,11 +87,11 @@ ${typeof ACTIONS_RULES === "function" ? ACTIONS_RULES() : ""}
 ${Learner.systemBlock()}`;
 
 /* ---------------- chat ---------------- */
-/* Class tabs: Physics and Calc each get their own tutor (own chats, starters, and focus on that class's
+/* Class tabs: Physics and Calc each get their own tutor (own chats, and focus on that class's
    materials and ladders). The plain Tutor tab is for everything else. Chat.course is the open tab's class. */
 const TUTOR_TABS = () => ({ physics: Notes.courses().find(c => /physics/i.test(c)) || "", calc: Notes.courses().find(c => /calc/i.test(c)) || "" });
 const tabCourse = () => TUTOR_TABS()[location.hash.slice(1)] || "";
-const Chat = { course: "", lastByTab: {}, id: null, ctl: null, live: null, mode: localStorage.getItem("docket.tutorMode") === "explain" ? "explain" : "guide" };
+const Chat = { course: "", lastByTab: {}, id: null, ctl: null, live: null, mode: "guide" }; // no mode button anymore: the tutor picks the method per topic and Micah approves it
 // "Guide me" (hints and questions before answers) or "Just explain". See TUTOR_RULES.
 function paintMode() {
   const b = $("#mode"); if (!b) return;
@@ -94,7 +101,6 @@ function paintMode() {
   b.title = g ? "Guide me: hints and questions before answers, so it sticks for the test. Click to switch to Just explain."
     : "Just explain: the tutor explains directly with a worked example. Click to switch to Guide me.";
 }
-$("#mode").onclick = () => { Chat.mode = Chat.mode === "explain" ? "guide" : "explain"; localStorage.setItem("docket.tutorMode", Chat.mode); paintMode(); toast(Chat.mode === "explain" ? "Just explain: direct answers with worked examples" : "Guide me: hints first, answers after you try"); };
 paintMode();
 // An animation's "predict" question: after he watches it, his prediction goes back to the tutor (animate.js).
 document.addEventListener("anim-predict", e => {
@@ -115,27 +121,6 @@ $("#chatList").addEventListener("click", e => {
 });
 $("#newChat").onclick = () => { Chat.id = null; renderChat(); $("#box").focus(); };
 
-const STARTERS = () => {
-  if (Chat.course) { const k = Chat.course; return [
-    ["Teach me a topic, ladder way", `Teach me a ${k} topic the ladder way: the basics first, then each twist from my materials. Ask me which topic first.`],
-    ["Where am I?", `Where am I in ${k}? What should I work on next, based on my ladders, mistakes and what's coming up?`],
-    ["Quiz me on my weak spots", `Quiz me one question at a time on the ${k} topics I've been getting wrong.`],
-    ["Mixed practice", `Give me mixed practice across my ${k} ladders, unlabeled, so I have to figure out what kind of problem each one is.`],
-    ["Make flashcards", `Make me flashcards for my most recent ${k} unit.`],
-    ["Plan a study block", `Plan a ${k} study block for me right now. Ask me how much time I have first.`],
-    ["Check my work (photo)", "__photo"]]; }
-  const c = Notes.courses(), phys = c.find(x => /physics/i.test(x)) || "physics";
-  return [
-    ["What's due this week?", "What's due this week across all my classes, and what should I work on first?"],
-    [`Explain a ${phys} topic`, `Pick the most recent unit in my ${phys} notes and explain its key ideas with a worked example.`],
-    ["Teach me a topic, ladder way", `Teach me a ${phys} topic the ladder way: the basics first, then each twist from my materials. Ask me which topic first.`],
-    ["Quiz me on my weak spots", "Quiz me one question at a time on the topics I've been getting wrong."],
-    ["Make flashcards", "Make me flashcards for my most recent unit."],
-    ["Plan a study block", "Plan a study block for me right now. Ask me which class and how much time I have first."],
-    ["Teach it back", "Teach-back: I'll teach you a topic from my notes. Ask me which one first."],
-    ["Check my work (photo)", "__photo"]
-  ];
-};
 function renderChat() {
   Act.rescue();
   renderChatList();
@@ -144,9 +129,7 @@ function renderChat() {
   const inner = $("#msgInner");
   if (!turns.length && !Chat.live) {
     inner.innerHTML = `<div style="padding-top:6vh"><div class="eyebrow">${esc(Notes.vault || "")} · ${Notes.list.length} notes</div><h2 style="margin-top:6px">${Chat.course ? `${esc(Chat.course)} tutor` : "What are we studying?"}</h2>
-      <p class="muted">Ask anything about your classes. The tutor searches your notes and your agenda first and links the notes it used.</p>
-      <div class="starters">${STARTERS().map(([t, q]) => `<button data-q="${esc(q)}" data-ai><b>${esc(t)}</b></button>`).join("")}</div></div>`;
-    inner.querySelectorAll("[data-q]").forEach(b => { b.disabled = !AI.ok; b.onclick = () => b.dataset.q === "__photo" ? (PHONE || !docket.saveImage ? toast("Pictures work in Docket on your PC.") : $("#picFile").click()) : send(b.dataset.q); });
+      <p class="muted">Tell me the topic. I'll pick the way to study it that should work best for you and check it with you before we start.</p></div>`;
     return;
   }
   inner.innerHTML = turns.map((t, i) => t.role === "user" ? `<div class="msg user">${picsHtml(t.pics)}${mathText(t.text)}</div>`
