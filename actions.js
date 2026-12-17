@@ -44,6 +44,12 @@ const Act = {
       if (kind === "newcards") { el.innerHTML = this.cardsHtml(spec, el.dataset.key); this.wireCards(el, spec); continue; }
       if (kind === "calm") { el.innerHTML = `<button class="btn sm" data-calm>Open the test calm kit</button>`; el.querySelector("[data-calm]").onclick = () => this.calm(spec); continue; }
       if (!HOSTED.includes(kind)) continue;
+      if (kind === "quiz" && QUIZ_ELSEWHERE()) { // quizzes open in their own window on the PC
+        el.classList.remove("live");
+        el.innerHTML = `<div class="dstub"><span class="muted small">Quiz: it opens in its own window.</span><button class="btn sm" data-qwin>Show the quiz window</button></div>`;
+        el.querySelector("[data-qwin]").onclick = async () => { if (!(await docket.focusQuiz())) toast("The quiz window is closed. Ask the tutor for a new quiz."); };
+        continue;
+      }
       if (last[kind] === el && (this.owner[kind] === Chat.id || !this.owner[kind])) {
         const s = this.section(kind); if (!s) continue;
         el.innerHTML = ""; el.classList.add("live"); el.appendChild(s); this.owner[kind] = Chat.id;
@@ -151,6 +157,7 @@ const ACTIONS_RULES = () => `
   - {"action": "review"} reviews flashcards that are due; add "deck" for one deck.
   - {"action": "quiz", "topic": "<exact note title, class name, 'my weak spots', 'mixed review' or 'my mistakes'>", "count": 5, "type": "mixed" | "mc" | "short" | "frq" | "concept" | "rank"} (frq = AP free response, concept = misconception check, rank = ranking tasks).
   - {"action": "exam", "topic": "...", "count": 10 | 20}: a timed practice exam.
+  - On his PC, quizzes, exams, mistake re-tests and ladder quizzes open in their own full-screen window, one question at a time, not in this chat. Say so in a few words ("Your quiz is opening in its own window") instead of writing questions here. When he finishes, his results come back to you through the quiz log and mistake log, and "Explain what I missed" sends the misses here.
   - {"action": "ladder_quiz", "ladder": "<ladder id>"}: a quiz up one ladder from where he is. {"action": "mixed_practice", "course": "<class, or empty for all>"}: interleaved, unlabeled problems from his ladders.
   - {"action": "ladder", "course": "<class>", "topic": "<topic or note title>"} shows the ladder (and builds it from his materials if it doesn't exist yet; that takes a few minutes, and Docket tells you when it's ready). {"action": "build_ladder", ...} rebuilds it. {"action": "ladders", "course": "..."} lists a class's ladders.
   - {"action": "study_block", "course": "...", "minutes": 45, "focus": "<topic>", "goal": "learn" | "homework" | "test" | "review"}: designs a timed study session and runs it here.

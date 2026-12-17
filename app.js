@@ -2,10 +2,11 @@
 /* Routing, settings and startup. */
 const VIEWS = ["agenda", "agent", "chat", "quiz", "cards", "block", "ladders", "plan", "notes", "profile", "settings"];
 const RENDER = { agenda: renderAgenda, agent: typeof renderAgent === "function" ? renderAgent : null, chat: renderChat, quiz: renderQuiz, cards: renderCards, block: renderBlock, ladders: renderLadders, notes: renderNotes, profile: renderProfile, settings: renderSettings };
-const currentView = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : tabCourse() ? "chat" : "agenda";
+const currentView = () => QUIZWIN ? "quiz" : VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : tabCourse() ? "chat" : "agenda";
 function route() {
   const v = currentView();
-  if (typeof HOSTED !== "undefined" && HOSTED.includes(v)) return Act.open(v); // those screens open inside the tutor chat now
+  if (v === "quiz" && QUIZ_ELSEWHERE()) { history.replaceState(null, "", Act.lastTab || "#chat"); docket.openQuiz({}); return route(); } // quizzes have their own window
+  if (!QUIZWIN && typeof HOSTED !== "undefined" && HOSTED.includes(v)) return Act.open(v); // those screens open inside the tutor chat now
   if (v === "chat") { // a class tab (Physics, Calc) or the plain Tutor tab: each remembers its own open chat
     const course = tabCourse(); Act.lastTab = location.hash || "#chat";
     if (course !== Chat.course) { Chat.lastByTab[Chat.course || "_"] = Chat.id; Chat.course = course; Chat.id = Chat.lastByTab[course || "_"] || null; }
@@ -125,7 +126,10 @@ docket.onVaultChanged(() => { reloadVault(); Learner.pullFromCortex(); });
 let lastDay = todayISO();
 setInterval(() => { if (todayISO() !== lastDay) { if (Agenda.sel === lastDay) Agenda.sel = todayISO(); lastDay = todayISO(); if (currentView() === "agenda") renderAgenda(); renderTodayCount(); renderDue(); } }, 60000);
 
-Act.init(); // Brain Tutor's screens live inside the chat now (actions.js)
+if (QUIZWIN) document.body.classList.add("quizwin"); // the quiz window: just the quiz (tutor.js QuizWin)
+else Act.init(); // Brain Tutor's screens live inside the chat now (actions.js)
+// "Explain what I missed" from the quiz window.
+docket.onQuizAsk?.(text => { Chat.id = null; location.hash = "chat"; setTimeout(() => send(text), 0); });
 (async () => {
   const c = await docket.config();
   if (!c.vault) banner("Choose your Obsidian vault in Settings so Docket can read your class agendas.", "bad", "vault");
@@ -135,4 +139,5 @@ Act.init(); // Brain Tutor's screens live inside the chat now (actions.js)
   route();
   await AI.init();
   route();
+  if (QUIZWIN) QuizWin.start();
 })();

@@ -3,6 +3,8 @@
    Brain Tutor's code is ported from the Brain Tutor artifact; the artifact's claude.ai runtime
    calls are replaced by window.docket (see src/main/preload.js). */
 const $ = s => document.querySelector(s);
+// The quiz window (src/main/main.js openQuizWindow): this same page, showing only a quiz, one question at a time.
+const QUIZWIN = !window.DOCKET_PHONE && new URLSearchParams(location.search).has("quiz");
 const PHONE = !!window.DOCKET_PHONE; // the phone app (phone/cloud.js) runs this same code over Docket's cloud copy
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid8 = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "").slice(0, 16);
@@ -183,6 +185,8 @@ const Store = {
   put(id, data) { const body = JSON.parse(JSON.stringify(data)); this.docs.set(id, body); this.emit(); return docket.store.put(id, body); },
   del(id) { this.docs.delete(id); this.emit(); return docket.store.del(id); }
 };
+// The other Docket window changed something: reload (batched).
+{ let t = 0; docket.onStoreChanged?.(() => { clearTimeout(t); t = setTimeout(() => Store.init(), 250); }); }
 
 /* ---------------- Claude (through Claude Code on this PC) ---------------- */
 function extractJSON(text) {

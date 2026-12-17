@@ -291,7 +291,8 @@ async function send(text) {
     Learner.maybeReflect(corrected ? "You asked for a different approach" : "After a chat", corrected);
   }
 }
-function askInChat(text) { if (currentView() !== "chat") { Chat.id = null; location.hash = "chat"; } setTimeout(() => send(text), 0); }
+function askInChat(text) { if (QUIZWIN) return docket.quizAsk(text); // from the quiz window: to the tutor in the main window
+  if (currentView() !== "chat") { Chat.id = null; location.hash = "chat"; } setTimeout(() => send(text), 0); }
 
 /* ---------------- topic picker (quiz + cards) ---------------- */
 function topicPicker(id, sel) {
@@ -341,7 +342,30 @@ function contextFor(topic) {
 }
 
 /* ---------------- quiz ---------------- */
-const Quiz = { topic: "", count: 10, kinds: "mixed", data: null, answers: [], conf: [], hints: [], busy: false, ctl: null, from: null };
+const Quiz = { topic: "", count: 10, kinds: "mixed", data: null, answers: [], conf: [], hints: [], cur: 0, busy: false, ctl: null, from: null };
+
+/* Quizzes open in their own window on the PC (main.js openQuizWindow): the main window only says what to
+   quiz; the quiz window writes the questions and shows them one at a time. */
+const QUIZ_ELSEWHERE = () => !PHONE && !QUIZWIN && !!docket.openQuiz && !window.__quizInline; // tests can keep quizzes inline
+const QuizWin = {
+  spec() { try { return JSON.parse(new URLSearchParams(location.search).get("quiz") || "{}"); } catch { return {}; } },
+  start() {
+    const s = this.spec();
+    document.title = "Quiz";
+    if (s.retest) { const ids = new Set(s.retest); return retestMistakes(Mistakes.open().filter(m => ids.has(m.id))); }
+    if (s.saved) { const n = Notes.list.find(x => x.p === s.saved); return n ? startSavedQuiz(n, s.n) : renderQuiz(); }
+    if (!s.topic) return renderQuiz();
+    Quiz.topic = s.topic; Quiz.kinds = s.kinds || "mixed"; Quiz.count = +s.count || 5; Quiz.ladder = s.ladder || null;
+    Quiz.exam = s.exam ? { n: s.exam.n, minutes: s.exam.minutes } : null; Quiz.data = null;
+    makeQuiz();
+  },
+};
+// Keys in the quiz window: 1-4 pick a choice, Enter goes to the next question.
+if (QUIZWIN) document.addEventListener("keydown", e => {
+  if (e.target.closest?.("textarea, input, [contenteditable], math-field")) return;
+  if (e.key === "Enter" && $("#qwNext")) { e.preventDefault(); return $("#qwNext").click(); }
+  const k = +e.key; if (k >= 1 && k <= 5) { const b = document.querySelectorAll("#quizArea .q .choice:not(:disabled), #quizArea .q [data-xj]")[k - 1]; if (b) { e.preventDefault(); b.click(); } }
+});
 
 /* Ready-made quizzes: vault notes with "type: quiz" in the frontmatter (question blocks as "**1.** text",
    "- A) choice" lines and a "> [!success]- Answer" callout). Graded here, no AI call needed. */
@@ -375,10 +399,11 @@ function parseQuizNote(n) {
   return { title, questions: qs, sources: [n.t], source };
 }
 function startSavedQuiz(n, count) {
+  if (QUIZ_ELSEWHERE()) return docket.openQuiz({ saved: n.p, n: count });
   const d = parseQuizNote(n); if (!d.questions.length) return toast("Couldn't read questions from that note.");
   let qs = d.questions;
   if (count && count < qs.length) { qs = [...qs]; for (let i = qs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [qs[i], qs[j]] = [qs[j], qs[i]]; } qs = qs.slice(0, count); }
-  Quiz.topic = d.title; Quiz.from = { note: n, n: count }; Quiz.data = { title: d.title + (count ? ` (${qs.length} random)` : ""), questions: qs, sources: d.sources }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
+  Quiz.topic = d.title; Quiz.from = { note: n, n: count }; Quiz.data = { title: d.title + (count ? ` (${qs.length} random)` : ""), questions: qs, sources: d.sources }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = []; Quiz.cur = 0;
   renderQuiz();
 }
 /* Practice exam: timed, answers hidden until he submits (or time runs out), then graded like a quiz. */
@@ -386,10 +411,19 @@ function renderExam() {
   const area = $("#quizArea"), qs = Quiz.data.questions, picked = Quiz.picks.filter(x => x != null).length;
   area.innerHTML = `<div class="head exhead"><div><h3>${esc(Quiz.data.title)}</h3><p class="src">${picked} of ${qs.length} answered · no feedback until you submit</p></div>
       <div class="row"><span class="exclock" id="exClock"></span><button class="btn primary sm" id="exSubmit">Submit exam</button></div></div>
-    ${qs.map((q, i) => `<div class="panel q" data-i="${i}"><div class="num">Question ${i + 1}</div><div class="md">${md(q.question)}</div>
+    ${qs.map((q, i) => QUIZWIN && i !== (Quiz.cur || 0) ? "" : `<div class="panel q" data-i="${i}"><div class="num">Question ${i + 1}${QUIZWIN ? ` of ${qs.length}` : ""}</div><div class="md">${md(q.question)}</div>
       <div class="choices">${q.choices.map((c, j) => `<button class="choice${Quiz.picks[i] === j ? " picked" : ""}" data-xj="${j}"><span class="md">${md(c)}</span></button>`).join("")}</div></div>`).join("")}
+    ${QUIZWIN ? `<div class="row qw-nav"><button class="btn" id="exPrev" ${(Quiz.cur || 0) ? "" : "disabled"}>Back</button>
+      <div class="qw-dots">${qs.map((_, k) => `<button data-go="${k}" class="${k === (Quiz.cur || 0) ? "on" : ""}${Quiz.picks[k] != null ? " done" : ""}" aria-label="Question ${k + 1}">${k + 1}</button>`).join("")}</div>
+      ${(Quiz.cur || 0) + 1 < qs.length ? `<button class="btn primary" id="qwNext">Next</button>` : ""}</div>` : ""}
     <div class="row"><button class="btn primary" id="exSubmit2">Submit exam</button></div>`;
-  area.querySelectorAll("[data-xj]").forEach(b => b.onclick = () => { const i = +b.closest(".q").dataset.i; Quiz.picks[i] = +b.dataset.xj; b.closest(".choices").querySelectorAll(".choice").forEach(x => x.classList.toggle("picked", x === b)); area.querySelector(".exhead .src").textContent = `${Quiz.picks.filter(x => x != null).length} of ${qs.length} answered · no feedback until you submit`; });
+  if (QUIZWIN) {
+    const go = k => { Quiz.cur = Math.max(0, Math.min(qs.length - 1, k)); renderExam(); };
+    area.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(+b.dataset.go));
+    if ($("#exPrev")) $("#exPrev").onclick = () => go((Quiz.cur || 0) - 1);
+    if ($("#qwNext")) $("#qwNext").onclick = () => go((Quiz.cur || 0) + 1);
+  }
+  area.querySelectorAll("[data-xj]").forEach(b => b.onclick = () => { const i = +b.closest(".q").dataset.i; Quiz.picks[i] = +b.dataset.xj; b.closest(".choices").querySelectorAll(".choice").forEach(x => x.classList.toggle("picked", x === b)); area.querySelector(`[data-go="${i}"]`)?.classList.add("done"); area.querySelector(".exhead .src").textContent = `${Quiz.picks.filter(x => x != null).length} of ${qs.length} answered · no feedback until you submit`; });
   const submit = () => { const left = qs.length - Quiz.picks.filter(x => x != null).length; if (left && Quiz.exam.end > Date.now() && !confirm(`${left} question${left > 1 ? "s are" : " is"} unanswered. Submit anyway?`)) return; submitExam(); };
   $("#exSubmit").onclick = submit; $("#exSubmit2").onclick = submit;
   clearInterval(Quiz.exTimer);
@@ -399,7 +433,7 @@ function renderExam() {
 function submitExam() {
   clearInterval(Quiz.exTimer);
   const qs = Quiz.data.questions;
-  Quiz.exam.done = true; Quiz.exam.used = Math.min(Date.now(), Quiz.exam.end) - Quiz.exam.start;
+  Quiz.exam.done = true; Quiz.cur = qs.length; Quiz.exam.used = Math.min(Date.now(), Quiz.exam.end) - Quiz.exam.start;
   qs.forEach((q, i) => { const j = Quiz.picks[i]; answer(i, j == null ? { given: "(skipped)", verdict: "incorrect" } : { pick: j, given: q.choices[j], verdict: j === q.answer_index ? "correct" : "incorrect" }); });
   Learner.record("practice_exam", { topic: Quiz.topic, score: `${Quiz.answers.filter(a => a.verdict === "correct").length}/${qs.length}`, minutes_used: Math.round(Quiz.exam.used / 60000), minutes_allowed: Quiz.exam.minutes });
   renderQuiz();
@@ -443,6 +477,7 @@ function renderQuiz() {
     return;
   }
   if (Quiz.exam?.start && !Quiz.exam.done) return renderExam();
+  if (QUIZWIN && (Quiz.cur || 0) < Quiz.data.questions.length) return renderOne(area);
   const qs = Quiz.data.questions; const done = Quiz.answers.filter(Boolean).length;
   const right = Quiz.answers.filter(a => a && a.verdict === "correct").length + 0.5 * Quiz.answers.filter(a => a && a.verdict === "partly").length;
   area.innerHTML = `<div class="head"><div><h3>${esc(Quiz.data.title)}</h3><p class="src">${esc(Quiz.data.sources.join(" · "))}</p></div><div class="muted small" style="font-family:var(--mono)">${done}/${qs.length} answered</div></div>
@@ -457,6 +492,23 @@ function renderQuiz() {
     if ($("#qExplain")) $("#qExplain").onclick = () => askInChat("I just took a quiz and missed these. Explain each one so I understand it, then give me one similar practice question at a time.\n\n" +
       qs.map((q, i) => [q, Quiz.answers[i]]).filter(([, a]) => a.verdict !== "correct").map(([q, a]) => `Q: ${q.question}\nMy answer: ${a.given}\nCorrect: ${q.answer}\nSource: [[${q.source}]]`).join("\n\n"));
   }
+}
+// The quiz window: one question at a time, full size. After the last one, renderQuiz shows every question with
+// its result, and the score.
+function renderOne(area) {
+  const qs = Quiz.data.questions, n = qs.length, i = Quiz.cur || 0, a = Quiz.answers[i];
+  const done = Quiz.answers.filter(Boolean).length;
+  area.innerHTML = `<div class="qw-top"><div style="flex:1"><div class="eyebrow">${esc(Quiz.data.title)}</div><div class="qw-prog"><span style="width:${Math.round(done / n * 100)}%"></span></div></div>
+      <div class="muted small" style="font-family:var(--mono)">Question ${i + 1} of ${n}</div></div>
+    ${qCard(qs[i], i)}
+    ${a ? `<div class="row qw-next"><button class="btn primary" id="qwNext">${i + 1 < n ? "Next question" : "See my results"}</button><span class="muted small">or press Enter</span></div>` : ""}`;
+  area.querySelectorAll("[data-ai]").forEach(b => b.disabled = b.disabled || !AI.ok);
+  area.querySelectorAll(".q").forEach(el => wireQ(el));
+  if ($("#qwNext")) $("#qwNext").onclick = () => {
+    Quiz.cur = i + 1; renderQuiz();
+    if (Quiz.cur >= n) $("#quizArea .score")?.closest(".panel")?.scrollIntoView({ block: "start" }); else $("#main").scrollTop = 0;
+  };
+  if (!a) { const first = area.querySelector(".q .ans"); if (first) setTimeout(() => first.focus(), 0); }
 }
 const inlineLink = t => mdInline(`[[${t}]]`);
 // Confidence before answering: a confident mistake (or a lucky guess) becomes a "Fix these" flashcard due
@@ -495,7 +547,8 @@ const missChips = id => { const m = Store.get(id) || {}; return `<div class="mis
 function retestMistakes(list = Mistakes.open()) {
   const qs = list.slice(0, 15).map(m => ({ kind: m.choices?.length >= 2 ? "multiple_choice" : "short_answer", question: m.question, choices: m.choices || [], answer_index: m.answer_index, answer: m.answer, explanation: m.explanation, source: m.source, mid: m.id, ...(m.frq ? { frq: true } : {}) }));
   if (!qs.length) return toast("No open mistakes to re-test. Nice.");
-  Quiz.topic = "My mistakes"; Quiz.from = null; Quiz.data = { title: `Re-test: ${qs.length} mistake${qs.length > 1 ? "s" : ""}`, questions: qs, sources: [...new Set(qs.map(q => q.source).filter(Boolean))] }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
+  if (QUIZ_ELSEWHERE()) return docket.openQuiz({ retest: qs.map(q => q.mid) });
+  Quiz.topic = "My mistakes"; Quiz.from = null; Quiz.data = { title: `Re-test: ${qs.length} mistake${qs.length > 1 ? "s" : ""}`, questions: qs, sources: [...new Set(qs.map(q => q.source).filter(Boolean))] }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = []; Quiz.cur = 0;
   location.hash = "quiz"; renderQuiz();
 }
 function confNote(a) {
@@ -586,6 +639,10 @@ function answer(i, a) {
 async function makeQuiz() {
   const topic = (Quiz.topic || "").trim(); if (!topic) return toast("Pick or type a topic first.");
   if (!AI.ok) return toast(AI.errText({ code: "no_claude" }));
+  if (QUIZ_ELSEWHERE()) {
+    docket.openQuiz({ topic, kinds: Quiz.kinds, count: Quiz.count, ladder: Quiz.ladder || null, exam: Quiz.exam && !Quiz.exam.start ? { n: Quiz.exam.n, minutes: Quiz.exam.minutes } : null });
+    Quiz.ladder = null; Quiz.exam = null; return;
+  }
   if (!Quiz.ladder && /^mixed review$/i.test(topic) && Ladders.mixPool().length >= 4) Quiz.ladder = "mix:";
   const lq = Quiz.ladder ? (() => { try { return ladderQuizPrompt(Quiz.ladder); } catch { return null; } })() : null;
   if (Quiz.ladder && !lq?.pick?.length) { Quiz.ladder = null; return toast("That ladder has no rungs to quiz yet."); }
@@ -612,7 +669,7 @@ ${ctx.text}`, { signal: Quiz.ctl.signal });
     const qs = (r?.questions || []).filter(q => q && q.question && q.answer).map(q => ({ ...q, choices: !frq && Array.isArray(q.choices) ? q.choices.map(String) : [], kind: !frq && Array.isArray(q.choices) && q.choices.length >= 2 ? "multiple_choice" : "short_answer", answer_index: Number(q.answer_index), source: String(q.source || ""), ...(frq ? { frq: true } : {}) }));
     if (!qs.length) throw { code: "invalid_json" };
     if (lq) qs.forEach((q, i) => { const x = lq.pick.find(p => p.l.id === q.ladder && p.s.key === String(q.rung)) || lq.pick[i]; if (x) { q.ladder = x.l.id; q.rung = x.s.key; } });
-    Quiz.data = { title: (exam ? "Practice exam: " : "") + String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = [];
+    Quiz.data = { title: (exam ? "Practice exam: " : "") + String(r.title || `Quiz: ${topic}`), questions: qs, sources: ctx.used }; Quiz.answers = []; Quiz.conf = []; Quiz.hints = []; Quiz.cur = 0;
     Quiz.ladder = null;
     if (exam) { Quiz.picks = []; Quiz.exam.start = Date.now(); Quiz.exam.end = Date.now() + Quiz.exam.minutes * 60000; }
   } catch (e) { if (exam) Quiz.exam = null; Quiz.ladder = null; if (e.code !== "cancelled") toast(AI.errText(e)); }
